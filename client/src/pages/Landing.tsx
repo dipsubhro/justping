@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Bell, Zap, CheckCircle2, ArrowRight, ChevronsDown } from 'lucide-react';
 
@@ -7,16 +8,24 @@ import { ContainerScroll } from "@/components/ui/container-scroll";
 import { TypewriterRotate } from "@/components/ui/typewriter-effect";
 import { useDemo } from "@/context/DemoContext";
 import { useNavigate } from "react-router-dom";
+import { AuthModal } from "@/components/AuthModal";
 import analyticsImage from '@/assets/images/analytics.png';
 
 
 export default function Landing() {
     const { toggleDemoMode } = useDemo();
     const navigate = useNavigate();
+    const [authOpen, setAuthOpen] = useState(false);
+    const [authView, setAuthView] = useState<"login" | "signup">("login");
 
     const handleDemoClick = () => {
         toggleDemoMode(true);
         navigate('/navigate');
+    };
+
+    const openAuth = (view: "login" | "signup") => {
+        setAuthView(view);
+        setAuthOpen(true);
     };
 
     return (
@@ -30,14 +39,19 @@ export default function Landing() {
                         <span className="text-xl font-bold">JustPing</span>
                     </div>
                     <div className="flex items-center gap-3">
-                        <Link to="/login">
-                            <Button variant="ghost" className="hover:bg-white/5">
-                                Sign In
-                            </Button>
-                        </Link>
-                        <Link to="/navigate">
-                            <Button className="shadow-lg shadow-primary/20">Get Started</Button>
-                        </Link>
+                        <Button
+                            variant="ghost"
+                            className="hover:bg-white/5"
+                            onClick={() => openAuth("login")}
+                        >
+                            Sign In
+                        </Button>
+                        <Button
+                            className="shadow-lg shadow-primary/20"
+                            onClick={() => openAuth("signup")}
+                        >
+                            Get Started
+                        </Button>
                     </div>
                 </div>
             </header>
@@ -77,12 +91,14 @@ export default function Landing() {
                         </p>
                         
                         <div className="flex flex-col sm:flex-row gap-4 justify-center items-center pt-4">
-                            <Link to="/navigate">
-                                <Button size="lg" className="text-lg px-8 py-6 rounded-xl shadow-lg hover:shadow-xl transition-all group">
-                                    Start Monitoring Free
-                                    <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
-                                </Button>
-                            </Link>
+                            <Button
+                                size="lg"
+                                className="text-lg px-8 py-6 rounded-xl shadow-lg hover:shadow-xl transition-all group"
+                                onClick={() => openAuth("signup")}
+                            >
+                                Start Monitoring Free
+                                <ArrowRight className="ml-2 h-5 w-5 group-hover:translate-x-1 transition-transform" />
+                            </Button>
                             <Button 
                                 size="lg" 
                                 variant="outline" 
@@ -181,11 +197,13 @@ export default function Landing() {
                     </div>
 
                     <div className="text-center mt-12">
-                        <Link to="/navigate">
-                            <Button size="lg" className="rounded-xl">
-                                Try it now - It's free
-                            </Button>
-                        </Link>
+                        <Button
+                            size="lg"
+                            className="rounded-xl"
+                            onClick={() => openAuth("signup")}
+                        >
+                            Try it now - It's free
+                        </Button>
                     </div>
                 </section>
 
@@ -212,11 +230,13 @@ export default function Landing() {
                                     as="div"
                                     className="flex justify-center"
                                 >
-                                    <Link to="/navigate">
-                                        <Button size="lg" className="text-lg px-8 py-6 rounded-xl shadow-lg hover:shadow-xl transition-all">
-                                            Start Monitoring Now
-                                        </Button>
-                                    </Link>
+                                    <Button
+                                        size="lg"
+                                        className="text-lg px-8 py-6 rounded-xl shadow-lg hover:shadow-xl transition-all"
+                                        onClick={() => openAuth("signup")}
+                                    >
+                                        Start Monitoring Now
+                                    </Button>
                                 </CardItem>
                             </div>
                         </CardBody>
@@ -270,6 +290,12 @@ export default function Landing() {
                     </div> */}
                 </div>
             </footer>
+
+            <AuthModal
+                open={authOpen}
+                defaultView={authView}
+                onOpenChange={setAuthOpen}
+            />
         </div>
     );
 }
