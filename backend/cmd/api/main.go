@@ -44,6 +44,7 @@ func main() {
 
 	// Start the visual-diff scheduler
 	sched := scheduler.New(handlers.ShotStore())
+	handlers.OnCheckRequested(sched.Wake)
 	sched.Start()
 	defer sched.Stop()
 

@@ -68,6 +68,20 @@ type Duration struct {
 	EndDate string `json:"endDate,omitempty" bson:"endDate,omitempty"`
 }
 
+// Ended reports whether an "until_date" duration has run out. A missing or
+// unparseable end date never ends.
+func (d *Duration) Ended(now time.Time) bool {
+	if d == nil || d.Type != "until_date" {
+		return false
+	}
+	for _, layout := range []string{time.RFC3339, "2006-01-02"} {
+		if end, err := time.Parse(layout, d.EndDate); err == nil {
+			return now.After(end)
+		}
+	}
+	return false
+}
+
 type CreateMonitorRequest struct {
 	WebsiteName        string    `json:"websiteName"`
 	TargetType         string    `json:"targetType"`
@@ -79,4 +93,17 @@ type CreateMonitorRequest struct {
 	NotificationMethod string    `json:"notificationMethod,omitempty"`
 	DetectionMode      string    `json:"detectionMode,omitempty"`
 	DiffThreshold      float64   `json:"diffThreshold,omitempty"`
+}
+
+// UpdateMonitorRequest is a partial update: absent fields are left alone.
+type UpdateMonitorRequest struct {
+	WebsiteName   string    `json:"websiteName"`
+	TargetType    string    `json:"targetType"`
+	URL           string    `json:"url"`
+	Selector      string    `json:"selector"`
+	Frequency     Frequency `json:"frequency"`
+	Duration      *Duration `json:"duration"`
+	AlertsEnabled *bool     `json:"alertsEnabled"`
+	// Status may be "active" (resume) or "paused".
+	Status string `json:"status"`
 }

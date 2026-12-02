@@ -3,6 +3,7 @@ package handlers
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"justping/backend/internal/auth"
 	"justping/backend/internal/database"
 	"justping/backend/internal/models"
@@ -17,7 +18,19 @@ import (
 
 	"go.mongodb.org/mongo-driver/bson"
 	"go.mongodb.org/mongo-driver/bson/primitive"
+	"go.mongodb.org/mongo-driver/mongo"
+	"go.mongodb.org/mongo-driver/mongo/options"
 )
+
+// minCheckGap is the shortest time between two checks of one monitor when the
+// user asks for a check.
+const minCheckGap = 10 * time.Second
+
+var wakeScheduler = func() {}
+
+// OnCheckRequested registers what to call when a user wants a check to run
+// soon. Call it before serving requests.
+func OnCheckRequested(wake func()) { wakeScheduler = wake }
 
 func enableCORS(w http.ResponseWriter) {
 	// Behind the single-origin reverse proxy this is redundant, but it keeps
@@ -254,7 +267,8 @@ func CreateMonitor(w http.ResponseWriter, r *http.Request) {
 	json.NewEncoder(w).Encode(monitor)
 }
 
-// MonitorByID handles GET/PUT/DELETE /api/monitors/:id
+// MonitorByID handles GET/PUT/DELETE /api/monitors/:id and
+// POST /api/monitors/:id/check
 func MonitorByID(w http.ResponseWriter, r *http.Request) {
 	enableCORS(w)
 	
@@ -269,6 +283,8 @@ func MonitorByID(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "Invalid monitor ID", http.StatusBadRequest)
 		return
 	}
+
+	path, isCheck := strings.CutSuffix(path, "/check")
 
 	monitorID, err := primitive.ObjectIDFromHex(path)
 	if err != nil {
@@ -285,6 +301,15 @@ func MonitorByID(w http.ResponseWriter, r *http.Request) {
 	userID, err := auth.VerifySession(r, authServiceURL)
 	if err != nil {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
+	if isCheck {
+		if r.Method != http.MethodPost {
+			http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
+			return
+		}
+		checkMonitorNow(w, monitorID, userID)
 		return
 	}
 
@@ -317,60 +342,163 @@ func getMonitorByID(w http.ResponseWriter, r *http.Request, monitorID primitive.
 }
 
 func updateMonitor(w http.ResponseWriter, r *http.Request, monitorID primitive.ObjectID, userID string) {
-	var updateReq models.CreateMonitorRequest
-	if err := json.NewDecoder(r.Body).Decode(&updateReq); err != nil {
+	var req models.UpdateMonitorRequest
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		http.Error(w, "Invalid request body", http.StatusBadRequest)
 		return
-	}
-
-	// Build update document
-	update := bson.M{
-		"$set": bson.M{
-			"updatedAt": time.Now(),
-		},
-	}
-
-	if updateReq.WebsiteName != "" {
-		update["$set"].(bson.M)["websiteName"] = updateReq.WebsiteName
-	}
-	if updateReq.TargetType != "" {
-		update["$set"].(bson.M)["targetType"] = updateReq.TargetType
-	}
-	if updateReq.URL != "" {
-		if err := netguard.ValidateURL(updateReq.URL); err != nil {
-			http.Error(w, err.Error(), http.StatusBadRequest)
-			return
-		}
-		update["$set"].(bson.M)["url"] = updateReq.URL
-	}
-	if updateReq.Selector != "" {
-		update["$set"].(bson.M)["selector"] = updateReq.Selector
-	}
-	if updateReq.Frequency.Value > 0 {
-		update["$set"].(bson.M)["frequency"] = updateReq.Frequency
 	}
 
 	collection := database.GetMonitorsCollection()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
+	owned := bson.M{"_id": monitorID, "userId": userID}
 
-	result, err := collection.UpdateOne(ctx, bson.M{"_id": monitorID, "userId": userID}, update)
+	var current models.Monitor
+	if err := collection.FindOne(ctx, owned).Decode(&current); err != nil {
+		writeFindError(w, err)
+		return
+	}
+
+	update, err := buildMonitorUpdate(current, req, time.Now())
 	if err != nil {
-		http.Error(w, "Failed to update monitor", http.StatusInternalServerError)
+		writeJSONError(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
-	if result.MatchedCount == 0 {
-		http.Error(w, "Monitor not found", http.StatusNotFound)
+	saveMonitor(ctx, w, owned, update)
+	if req.Status == "active" {
+		wakeAt(earliestCheck(current, time.Now()))
+	}
+}
+
+// checkMonitorNow handles POST /api/monitors/:id/check. The check itself runs
+// on the scheduler, so this returns before it has finished.
+func checkMonitorNow(w http.ResponseWriter, monitorID primitive.ObjectID, userID string) {
+	collection := database.GetMonitorsCollection()
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	owned := bson.M{"_id": monitorID, "userId": userID}
+
+	var current models.Monitor
+	if err := collection.FindOne(ctx, owned).Decode(&current); err != nil {
+		writeFindError(w, err)
+		return
+	}
+	if current.Status != "active" {
+		writeJSONError(w, "Resume this monitor before checking it", http.StatusConflict)
 		return
 	}
 
-	// Fetch updated monitor
+	at := earliestCheck(current, time.Now())
+	saveMonitor(ctx, w, owned, bson.M{"$set": bson.M{"nextCheckAt": at}})
+	wakeAt(at)
+}
+
+// buildMonitorUpdate turns a partial update into a Mongo update document.
+func buildMonitorUpdate(current models.Monitor, req models.UpdateMonitorRequest, now time.Time) (bson.M, error) {
+	set := bson.M{"updatedAt": now}
+	update := bson.M{"$set": set}
+
+	if req.WebsiteName != "" {
+		set["websiteName"] = req.WebsiteName
+	}
+	if req.TargetType != "" {
+		set["targetType"] = req.TargetType
+	}
+	if req.URL != "" {
+		if err := netguard.ValidateURL(req.URL); err != nil {
+			return nil, err
+		}
+		set["url"] = req.URL
+	}
+	if req.Selector != "" {
+		set["selector"] = req.Selector
+	}
+	if req.AlertsEnabled != nil {
+		set["alertsEnabled"] = *req.AlertsEnabled
+	}
+	if req.Frequency.Value > 0 && req.Frequency != current.Frequency {
+		set["frequency"] = req.Frequency
+		// Otherwise a daily monitor switched to every 5 minutes would still
+		// wait out the rest of its day.
+		set["nextCheckAt"] = now.Add(req.Frequency.Interval())
+	}
+
+	duration := current.Duration
+	if req.Duration != nil {
+		switch req.Duration.Type {
+		case "forever", "first_change":
+		case "until_date":
+			if req.Duration.EndDate == "" {
+				return nil, errors.New("Choose an end date")
+			}
+		default:
+			return nil, errors.New("Invalid duration type")
+		}
+		duration = req.Duration
+		set["duration"] = duration
+	}
+
+	switch req.Status {
+	case "":
+	case "paused":
+		set["status"] = "paused"
+	case "active":
+		if duration.Ended(now) {
+			return nil, errors.New("This monitor's end date has passed. Edit it to choose a later one.")
+		}
+		set["status"] = "active"
+		set["failureCount"] = 0
+		set["nextCheckAt"] = earliestCheck(current, now)
+		update["$unset"] = bson.M{"lastError": ""}
+	default:
+		return nil, errors.New("Status must be active or paused")
+	}
+
+	return update, nil
+}
+
+// earliestCheck is when a requested check may run: now, unless the page was
+// checked moments ago. Each check drives a full browser render.
+func earliestCheck(m models.Monitor, now time.Time) time.Time {
+	if earliest := m.LastChecked.Add(minCheckGap); earliest.After(now) {
+		return earliest
+	}
+	return now
+}
+
+// wakeAt wakes the scheduler once a check scheduled for t is due, rather than
+// leaving it for the next tick.
+func wakeAt(t time.Time) {
+	time.AfterFunc(time.Until(t), func() { wakeScheduler() })
+}
+
+func saveMonitor(ctx context.Context, w http.ResponseWriter, filter, update bson.M) {
 	var monitor models.Monitor
-	collection.FindOne(ctx, bson.M{"_id": monitorID}).Decode(&monitor)
-
+	err := database.GetMonitorsCollection().FindOneAndUpdate(ctx, filter, update,
+		options.FindOneAndUpdate().SetReturnDocument(options.After),
+	).Decode(&monitor)
+	if err != nil {
+		writeFindError(w, err)
+		return
+	}
 	w.Header().Set("Content-Type", "application/json")
 	json.NewEncoder(w).Encode(monitor)
+}
+
+func writeFindError(w http.ResponseWriter, err error) {
+	if errors.Is(err, mongo.ErrNoDocuments) {
+		writeJSONError(w, "Monitor not found", http.StatusNotFound)
+		return
+	}
+	log.Printf("Database error: %v", err)
+	writeJSONError(w, "Failed to update monitor", http.StatusInternalServerError)
+}
+
+func writeJSONError(w http.ResponseWriter, message string, status int) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(map[string]string{"error": message})
 }
 
 func deleteMonitor(w http.ResponseWriter, r *http.Request, monitorID primitive.ObjectID, userID string) {
