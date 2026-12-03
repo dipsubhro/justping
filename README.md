@@ -2,7 +2,7 @@
 
 JustPing is an open-source website monitoring tool that helps you keep track of your website's uptime and performance.
 
-![Analytics Dashboard](client/src/assets/images/analytics.png)
+![JustPing monitors page](client/src/assets/images/monitors.png)
 
 ## Installation & Setup
 

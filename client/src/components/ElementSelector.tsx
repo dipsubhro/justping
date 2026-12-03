@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useState, useRef, useCallback, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { generateSelector } from '../utils/selectorGenerator';
@@ -402,8 +403,6 @@ export default function ElementSelector() {
           frequency: config.frequency,
           duration: config.duration,
           alertsEnabled: config.alertsEnabled,
-          notificationMethod: config.notificationMethod,
-          detectionMode: config.detectionMode,
         }),
       });
 
@@ -411,7 +410,7 @@ export default function ElementSelector() {
 
       if (response.ok) {
         setFormDialogOpen(false);
-        setDialogMessage(`Monitor created successfully!\\n\\n"${config.websiteName}" is now being monitored.`);
+        setDialogMessage(`JustPing is now watching "${config.websiteName}".`);
         setDialogType('success');
         setDialogOpen(true);
         
@@ -420,7 +419,7 @@ export default function ElementSelector() {
         }, 1500);
       } else if (response.status === 409) {
         setFormDialogOpen(false);
-        setDialogMessage(`Monitor already exists!\\n\\nYou already have a monitor for this URL.\\n\\nRedirecting to monitors page...`);
+        setDialogMessage('You already have a monitor for this page. Taking you to your monitors.');
         setDialogType('error');
         setDialogOpen(true);
         
@@ -429,18 +428,18 @@ export default function ElementSelector() {
         }, 2000);
       } else if (response.status === 401) {
         setFormDialogOpen(false);
-        setDialogMessage(`Please log in first\\n\\nYou need to be logged in to create monitors.`);
+        setDialogMessage('Sign in first, then create the monitor again.');
         setDialogType('error');
         setDialogOpen(true);
       } else {
         setFormDialogOpen(false);
-        setDialogMessage(`Failed to create monitor\\n\\n${data.error || 'Unknown error'}`);
+        setDialogMessage(data.error || 'Something went wrong. Try again.');
         setDialogType('error');
         setDialogOpen(true);
       }
     } catch (err) {
       console.error('Error creating monitor:', err);
-      setDialogMessage(`Failed to connect to backend\\n\\nMake sure you're logged in and the server is running.`);
+      setDialogMessage("Couldn't reach JustPing. Check your connection and try again.");
       setDialogType('error');
       setDialogOpen(true);
     }
@@ -448,34 +447,27 @@ export default function ElementSelector() {
 
   return (
     <div className="app-page app-page--fill max-w-none">
-      <div className="flex items-center justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-semibold tracking-tight">Create Monitor</h1>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Load a page, inspect the render, and pin the exact element you want to watch.
-          </p>
-        </div>
-        <Button variant="outline" size="sm" className="border-white/10 bg-white/[0.03] text-foreground/80 hover:bg-white/[0.06]">
-          Renderer Active
-        </Button>
-      </div>
+      <PageHeader
+        title="New monitor"
+        description="Load a page, then click the part you want to watch."
+      />
 
       <div className="relative flex min-h-0 flex-1 flex-col gap-4 box-border">
       {/* Viewport Container */}
-      <Card className="min-h-0 flex-1 flex flex-col overflow-hidden border-2 shadow-sm bg-background">
+      <Card className="min-h-0 flex-1 flex flex-col overflow-hidden">
         <CardHeader className="p-3 border-b space-y-0">
           {/* Viewport header with URL input and buttons */}
           <div className="flex items-center gap-2">
-            <div className={`w-2.5 h-2.5 rounded-full transition-colors ${
-              loadedUrl && !isLoading && !error ? 'bg-green-500' : 'bg-none border border-muted-foreground'
+            <div className={`hidden h-2.5 w-2.5 shrink-0 rounded-full sm:block transition-colors ${
+              loadedUrl && !isLoading && !error ? 'bg-success' : 'bg-none border border-muted-foreground'
             }`} />
-            <div className="flex-1 flex gap-2">
-              <div className="relative flex-1">
+            <div className="flex min-w-0 flex-1 flex-wrap gap-2">
+              <div className="relative min-w-0 basis-full sm:flex-1 sm:basis-0">
                 <Globe className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
                 <Input
                   type="text"
                   className="pl-9 h-9"
-                  placeholder="Enter URL to inspect (e.g., google.com)..."
+                  placeholder="Paste a link, e.g. example.com"
                   value={url}
                   onChange={(e) => setUrl(e.target.value)}
                   onKeyDown={handleKeyDown}
@@ -487,7 +479,7 @@ export default function ElementSelector() {
                 size="sm"
                 onClick={handleLoadUrl}
                 disabled={isLoading}
-                className="h-9 px-4 min-w-[80px]"
+                className="h-9 min-w-[80px] flex-1 px-4 sm:flex-none"
               >
                 {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Load'}
               </Button>
@@ -495,7 +487,7 @@ export default function ElementSelector() {
                 size="sm"
                 onClick={handlePinClick}
                 disabled={!loadedUrl || isLoading}
-                className="h-9 px-4 min-w-[80px]"
+                className="h-9 min-w-[80px] flex-1 px-4 sm:flex-none"
               >
                 <Pin className="h-4 w-4 mr-2" />
                 Pin
@@ -510,14 +502,14 @@ export default function ElementSelector() {
               <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">
                 <Globe className="h-8 w-8 opacity-50" />
               </div>
-              <h3 className="text-lg font-medium mb-2">Element Selector</h3>
+              <h3 className="text-lg font-medium mb-2">No page loaded yet</h3>
               <p className="max-w-md text-sm mb-6">
-                Enter a URL above to get started. You can browse the page, hover to inspect elements, and click to pin them for monitoring.
+                Paste a link above and press Load. The page opens here so you can click the part you want to watch.
               </p>
               <div className="flex items-center gap-4 text-xs bg-background/50 px-4 py-2 rounded-full border">
-                <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-blue-500/50" /> Hover to highlight</span>
+                <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-chart-4" /> Hover to highlight</span>
                 <span className="w-px h-3 bg-border" />
-                <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-green-500/50" /> Click to pin</span>
+                <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-primary" /> Click to pin</span>
               </div>
             </div>
           ) : (
@@ -525,7 +517,7 @@ export default function ElementSelector() {
               {error ? (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 backdrop-blur-sm z-50">
                   <div className="p-6 max-w-sm text-center">
-                    <div className="w-12 h-12 bg-red-100 dark:bg-red-900/30 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <div className="w-12 h-12 bg-destructive/10 text-destructive rounded-full flex items-center justify-center mx-auto mb-4">
                       <Info className="h-6 w-6" />
                     </div>
                     <h3 className="text-lg font-medium text-destructive mb-2">Failed to Load</h3>
@@ -556,7 +548,7 @@ export default function ElementSelector() {
               {/* Hover highlight */}
               {hoverRect && !pinnedElement && (
                 <div
-                  className="pointer-events-none border-2 border-blue-500 bg-blue-500/10 transition-all duration-75 z-20"
+                  className="pointer-events-none border-2 border-chart-4 bg-chart-4/15 transition-all duration-75 z-20"
                   style={{
                     top: hoverRect.top,
                     left: hoverRect.left,
@@ -570,7 +562,7 @@ export default function ElementSelector() {
               {/* Pinned highlight */}
               {pinnedElement && (
                 <div
-                  className="pointer-events-none border-2 border-green-500 bg-green-500/20 z-30"
+                  className="pointer-events-none border-2 border-primary bg-primary/20 z-30"
                   style={{
                     top: pinnedElement.rect.top,
                     left: pinnedElement.rect.left,
@@ -598,7 +590,7 @@ export default function ElementSelector() {
                   &lt;{pinnedElement.tagName}&gt;
                 </span>
                 {copied && (
-                  <span className="text-xs font-medium text-green-600 flex items-center gap-1 animate-in fade-in slide-in-from-left-2">
+                  <span className="text-xs font-medium text-success flex items-center gap-1 animate-in fade-in slide-in-from-left-2">
                     <Copy className="h-3 w-3" /> Copied!
                   </span>
                 )}
@@ -637,10 +629,10 @@ export default function ElementSelector() {
 
       {/* Success/Error Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className={dialogType === 'success' ? 'border-green-500' : 'border-red-500'}>
+        <DialogContent className={dialogType === 'success' ? 'border-success/50' : 'border-destructive/50'}>
           <DialogHeader>
-            <DialogTitle className={dialogType === 'success' ? 'text-green-600' : 'text-red-600'}>
-              {dialogType === 'success' ? '✓ Success' : '✗ Error'}
+            <DialogTitle className={dialogType === 'success' ? 'text-success' : 'text-destructive'}>
+              {dialogType === 'success' ? 'Monitor created' : 'Monitor not created'}
             </DialogTitle>
             <DialogDescription className="whitespace-pre-line text-left">
               {dialogMessage}

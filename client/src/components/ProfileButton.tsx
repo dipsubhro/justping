@@ -10,16 +10,7 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import {
-    Dialog,
-    DialogContent,
-    DialogHeader,
-    DialogTitle,
-    DialogDescription,
-} from "@/components/ui/dialog"
-import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
+import { AuthModal } from "@/components/AuthModal"
 
 interface UserData {
     id: string
@@ -52,45 +43,11 @@ export function ProfileButton() {
     const user = session?.user as UserData | undefined
     
     const [signInOpen, setSignInOpen] = useState(false)
-    const [signInLoading, setSignInLoading] = useState(false)
-    const [signInError, setSignInError] = useState<string | null>(null)
-    const [email, setEmail] = useState("")
-    const [password, setPassword] = useState("")
     const navigate = useNavigate()
 
     const handleSignOut = async () => {
         await authClient.signOut()
         navigate("/")
-    }
-
-    const handleSignIn = async (e: React.FormEvent) => {
-        e.preventDefault()
-        setSignInLoading(true)
-        setSignInError(null)
-
-        await authClient.signIn.email(
-            { email, password },
-            {
-                onSuccess: () => {
-                    setSignInLoading(false)
-                    setSignInOpen(false)
-                    // Session will be updated reactively via useSession hook
-                    setEmail("")
-                    setPassword("")
-                },
-                onError: (ctx) => {
-                    setSignInLoading(false)
-                    setSignInError(ctx.error.message)
-                },
-            }
-        )
-    }
-
-    const handleGoogleSignIn = async () => {
-        await authClient.signIn.social({
-            provider: "google",
-            callbackURL: window.location.pathname,
-        })
     }
 
     // Render avatar content (image or initials)
@@ -118,7 +75,7 @@ export function ProfileButton() {
 
         // Default placeholder avatar
         return (
-            <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-slate-600 to-slate-700 text-white">
+            <div className="w-full h-full flex items-center justify-center bg-secondary text-foreground">
                 <User className="w-4 h-4" />
             </div>
         )
@@ -143,101 +100,7 @@ export function ProfileButton() {
                     <div className="absolute inset-0 bg-primary/0 group-hover:bg-primary/10 transition-colors duration-300" />
                 </button>
 
-                {/* Sign In Modal */}
-                <Dialog open={signInOpen} onOpenChange={setSignInOpen}>
-                    <DialogContent className="sm:max-w-md">
-                        <DialogHeader>
-                            <DialogTitle className="text-xl font-semibold">Welcome back</DialogTitle>
-                            <DialogDescription>
-                                Sign in to access your account and monitors
-                            </DialogDescription>
-                        </DialogHeader>
-
-                        <form onSubmit={handleSignIn} className="space-y-4 mt-4">
-                            <div className="space-y-2">
-                                <Label htmlFor="signin-email">Email</Label>
-                                <Input
-                                    id="signin-email"
-                                    type="email"
-                                    placeholder="you@example.com"
-                                    value={email}
-                                    onChange={(e) => setEmail(e.target.value)}
-                                    required
-                                />
-                            </div>
-                            <div className="space-y-2">
-                                <Label htmlFor="signin-password">Password</Label>
-                                <Input
-                                    id="signin-password"
-                                    type="password"
-                                    placeholder="••••••••"
-                                    value={password}
-                                    onChange={(e) => setPassword(e.target.value)}
-                                    required
-                                />
-                            </div>
-
-                            {signInError && (
-                                <div className="text-sm text-destructive bg-destructive/10 px-3 py-2 rounded-md">
-                                    {signInError}
-                                </div>
-                            )}
-
-                            <Button
-                                type="submit"
-                                className="w-full"
-                                disabled={signInLoading}
-                            >
-                                {signInLoading ? "Signing in..." : "Sign In"}
-                            </Button>
-
-                            <div className="relative">
-                                <div className="absolute inset-0 flex items-center">
-                                    <span className="w-full border-t" />
-                                </div>
-                                <div className="relative flex justify-center text-xs uppercase">
-                                    <span className="bg-background px-2 text-muted-foreground">
-                                        Or continue with
-                                    </span>
-                                </div>
-                            </div>
-
-                            <Button
-                                type="button"
-                                variant="outline"
-                                className="w-full"
-                                onClick={handleGoogleSignIn}
-                            >
-                                <svg
-                                    className="mr-2 h-4 w-4"
-                                    aria-hidden="true"
-                                    focusable="false"
-                                    viewBox="0 0 488 512"
-                                >
-                                    <path
-                                        fill="currentColor"
-                                        d="M488 261.8C488 403.3 391.1 504 248 504 110.8 504 0 393.2 0 256S110.8 8 248 8c66.8 0 123 24.5 166.3 64.9l-67.5 64.9C258.5 52.6 94.3 116.6 94.3 256c0 86.5 69.1 156.6 153.7 156.6 98.2 0 135-70.4 140.8-106.9H248v-85.3h236.1c2.3 12.7 3.9 24.9 3.9 41.4z"
-                                    />
-                                </svg>
-                                Sign in with Google
-                            </Button>
-
-                            <div className="text-center text-sm text-muted-foreground">
-                                Don't have an account?{" "}
-                                <button
-                                    type="button"
-                                    className="text-primary hover:underline underline-offset-4 font-medium"
-                                    onClick={() => {
-                                        setSignInOpen(false)
-                                        navigate("/signup")
-                                    }}
-                                >
-                                    Sign up
-                                </button>
-                            </div>
-                        </form>
-                    </DialogContent>
-                </Dialog>
+                <AuthModal open={signInOpen} onOpenChange={setSignInOpen} />
             </>
         )
     }

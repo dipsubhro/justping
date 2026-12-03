@@ -1,228 +1,252 @@
-import { Card, CardHeader, CardTitle, CardContent } from "@/components/ui/card"
-import { Badge } from "@/components/ui/badge"
-import { Button } from "@/components/ui/button"
+import { useCallback, useEffect, useState } from "react"
+import { AlertCircle, Loader2, Pin, Plus } from "lucide-react"
 import { Link } from "react-router-dom"
-import { Clock, RefreshCw, ArrowRight, Plus, Loader2 } from "lucide-react"
-import { useEffect, useState } from "react"
+import { fetchAlerts, type Alert } from "@/api/alerts"
 import { monitorApi, type Monitor } from "@/api/monitors"
+import { DeleteMonitorDialog } from "@/components/DeleteMonitorDialog"
+import { EditMonitorDialog } from "@/components/EditMonitorDialog"
+import { MonitorCard } from "@/components/MonitorCard"
+import { PageHeader } from "@/components/PageHeader"
+import { Button } from "@/components/ui/button"
+import { timeAgo, timeUntil } from "@/lib/time"
 
-import { useDemo } from '@/context/DemoContext';
+const POLL_MS = 3_000
+// Long enough for a slow page to render behind a few other checks.
+const CHECK_TIMEOUT_MS = 120_000
+
+const messageOf = (err: unknown) => (err instanceof Error ? err.message : "Something went wrong. Try again.")
+
+/** A check we asked for, and the last check time we saw before asking. */
+type PendingCheck = { lastChecked: string; startedAt: number }
+
+function Summary({ monitors, alerts }: { monitors: Monitor[]; alerts: Alert[] }) {
+  const active = monitors.filter((m) => m.status === "active")
+  const failing = monitors.filter((m) => m.status === "error").length
+  const unread = alerts.filter((a) => !a.checked).length
+  const nextCheck = active.map((m) => m.nextCheckAt).sort((a, b) => Date.parse(a) - Date.parse(b))[0]
+
+  const stats = [
+    { label: "Watching", value: active.length },
+    { label: "New changes", value: unread, className: unread > 0 ? "text-changed" : undefined },
+    { label: "Failing", value: failing, className: failing > 0 ? "text-destructive" : undefined },
+    { label: "Next check", value: nextCheck ? timeUntil(nextCheck) : "None" },
+  ]
+
+  return (
+    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-4">
+      {stats.map((stat) => (
+        <div key={stat.label} className="bg-card p-4">
+          <dt className="text-xs text-muted-foreground">{stat.label}</dt>
+          <dd className={`mt-1 text-xl font-bold ${stat.className ?? ""}`}>{stat.value}</dd>
+        </div>
+      ))}
+    </dl>
+  )
+}
+
+function RecentChanges({ alerts }: { alerts: Alert[] }) {
+  if (alerts.length === 0) return null
+
+  return (
+    <section>
+      <div className="flex items-center justify-between">
+        <h2 className="text-lg font-semibold">Recent changes</h2>
+        <Button variant="ghost" size="sm" asChild>
+          <Link to="/navigate/alerts">See all</Link>
+        </Button>
+      </div>
+      <ul className="mt-2 divide-y rounded-xl border bg-card [&>li:first-child>a]:rounded-t-xl [&>li:last-child>a]:rounded-b-xl">
+        {alerts.slice(0, 3).map((alert) => (
+          <li key={alert._id}>
+            <Link to="/navigate/alerts" className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-accent/50">
+              <span
+                className={`h-2 w-2 shrink-0 rounded-full ${alert.checked ? "bg-muted-foreground/40" : "bg-changed"}`}
+              />
+              <span className="min-w-0 flex-1 truncate font-medium">{alert.monitorName || alert.url || "Monitor"}</span>
+              <span className="shrink-0 text-muted-foreground">{timeAgo(alert.receivedAt)}</span>
+            </Link>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
+}
 
 export default function MonitorList() {
-    const { isDemoMode, demoMonitors } = useDemo();
-    const [monitors, setMonitors] = useState<Monitor[]>([])
-    const [loading, setLoading] = useState(true)
-    const [error, setError] = useState<string | null>(null)
+  const [monitors, setMonitors] = useState<Monitor[]>([])
+  const [alerts, setAlerts] = useState<Alert[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+  const [checks, setChecks] = useState<Record<string, PendingCheck>>({})
+  const [cardErrors, setCardErrors] = useState<Record<string, string>>({})
+  const [editing, setEditing] = useState<Monitor | null>(null)
+  const [deleting, setDeleting] = useState<Monitor | null>(null)
 
-    useEffect(() => {
-        loadMonitors()
-    }, [isDemoMode]) // Reload if mode changes
+  const refresh = useCallback(async () => {
+    const [nextMonitors, nextAlerts] = await Promise.all([
+      monitorApi.getMonitors(),
+      // The list is still useful without change history.
+      fetchAlerts().catch(() => null),
+    ])
+    setMonitors(nextMonitors)
+    if (nextAlerts) setAlerts(nextAlerts)
+    return nextMonitors
+  }, [])
 
-    const loadMonitors = async () => {
-        try {
-            setLoading(true)
-            setError(null)
-            
-            if (isDemoMode) {
-                // Simulate network delay for realism
-                await new Promise(resolve => setTimeout(resolve, 600));
-                setMonitors(demoMonitors)
-                setLoading(false)
-                return;
-            }
-
-            const data = await monitorApi.getMonitors()
-            setMonitors(data)
-        } catch (err) {
-            setError(err instanceof Error ? err.message : 'Failed to load monitors')
-            console.error('Error loading monitors:', err)
-        } finally {
-            setLoading(false)
-        }
+  const load = useCallback(async () => {
+    setLoading(true)
+    setError(null)
+    try {
+      await refresh()
+    } catch (err) {
+      setError(messageOf(err))
+    } finally {
+      setLoading(false)
     }
+  }, [refresh])
 
-    // Helper function to format time ago
-    const formatTimeAgo = (dateString: string) => {
-        const date = new Date(dateString)
-        const now = new Date()
-        const diffMs = now.getTime() - date.getTime()
-        const diffMins = Math.floor(diffMs / 60000)
-        const diffHours = Math.floor(diffMins / 60)
-        const diffDays = Math.floor(diffHours / 24)
+  useEffect(() => {
+    load()
+  }, [load])
 
-        if (diffMins < 1) return 'Just now'
-        if (diffMins < 60) return `${diffMins} min${diffMins > 1 ? 's' : ''} ago`
-        if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`
-        return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`
+  // While a requested check is running, poll until its result lands.
+  const isChecking = Object.keys(checks).length > 0
+  useEffect(() => {
+    if (!isChecking) return
+    const timer = setInterval(async () => {
+      const latest = await refresh().catch(() => null)
+      setChecks((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(([id, check]) => {
+            if (Date.now() - check.startedAt > CHECK_TIMEOUT_MS) return false
+            if (!latest) return true
+            const monitor = latest.find((m) => m._id === id)
+            return monitor?.status === "active" && monitor.lastChecked === check.lastChecked
+          }),
+        ),
+      )
+    }, POLL_MS)
+    return () => clearInterval(timer)
+  }, [isChecking, refresh])
+
+  const replaceMonitor = (updated: Monitor) =>
+    setMonitors((current) => current.map((m) => (m._id === updated._id ? updated : m)))
+
+  const run = async (monitor: Monitor, action: () => Promise<Monitor>, startsCheck: boolean) => {
+    setCardErrors((current) => ({ ...current, [monitor._id]: "" }))
+    try {
+      const updated = await action()
+      replaceMonitor(updated)
+      if (startsCheck) {
+        setChecks((current) => ({
+          ...current,
+          [monitor._id]: { lastChecked: updated.lastChecked, startedAt: Date.now() },
+        }))
+      }
+    } catch (err) {
+      setCardErrors((current) => ({ ...current, [monitor._id]: messageOf(err) }))
     }
+  }
 
-    // Helper to format frequency
-    const formatFrequency = (frequency: { value: number; unit: string }) => {
-        return `Every ${frequency.value} ${frequency.unit}`
-    }
-
-    // Loading state
-    if (loading) {
-        return (
-            <div className="flex flex-1 items-center justify-center p-4">
-                <div className="text-center space-y-4">
-                    <Loader2 className="w-8 h-8 animate-spin mx-auto text-muted-foreground" />
-                    <p className="text-muted-foreground">Loading monitors...</p>
-                </div>
-            </div>
-        )
-    }
-
-    // Error state
-    if (error) {
-        return (
-            <div className="flex flex-1 items-center justify-center p-4">
-                <div className="text-center space-y-4 max-w-md">
-                    <div className="w-16 h-16 mx-auto rounded-full bg-destructive/10 flex items-center justify-center">
-                        <span className="text-2xl">❌</span>
-                    </div>
-                    <div>
-                        <h2 className="text-2xl font-semibold tracking-tight">
-                            Error Loading Monitors
-                        </h2>
-                        <p className="text-muted-foreground mt-2">{error}</p>
-                    </div>
-                    <Button onClick={loadMonitors}>
-                        Try Again
-                    </Button>
-                </div>
-            </div>
-        )
-    }
-
-    // Empty state
-    if (monitors.length === 0) {
-        return (
-            <div className="flex flex-1 items-center justify-center p-4">
-                <div className="text-center space-y-4 max-w-md">
-                    <div className="w-16 h-16 mx-auto rounded-full bg-muted flex items-center justify-center">
-                        <svg
-                            className="w-8 h-8 text-muted-foreground"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                            xmlns="http://www.w3.org/2000/svg"
-                        >
-                            <path
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                                strokeWidth={2}
-                                d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
-                            />
-                        </svg>
-                    </div>
-                    <div>
-                        <h2 className="text-2xl font-semibold tracking-tight">
-                            No monitors created yet
-                        </h2>
-                        <p className="text-muted-foreground mt-2">
-                            Start monitoring changes on your favorite websites by creating your first monitor.
-                        </p>
-                    </div>
-                    <Button asChild size="lg" className="mt-4">
-                        <Link to="/navigate/pinning">
-                            <Plus className="mr-2 h-4 w-4" />
-                            Create your first monitor
-                        </Link>
-                    </Button>
-                </div>
-            </div>
-        )
-    }
-
-    // Monitor list view
+  if (loading) {
     return (
-        <div className="app-page">
-            <div className="flex items-center justify-between">
-                <div>
-                    <h1 className="text-2xl font-semibold tracking-tight">Monitors</h1>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        {monitors.length} configured
-                    </p>
-                </div>
-                <Button asChild>
-                    <Link to="/navigate/pinning">
-                        <Plus className="mr-2 h-4 w-4" />
-                        Create Monitor
-                    </Link>
-                </Button>
-            </div>
-
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-2 xl:grid-cols-3">
-                {monitors.map((monitor) => (
-                    <Card
-                        key={monitor._id}
-                        className="hover:shadow-md transition-shadow cursor-pointer group"
-                    >
-                        <CardHeader className="pb-3">
-                            <div className="flex items-start justify-between gap-2">
-                                <div className="flex-1 min-w-0">
-                                    <CardTitle className="text-lg leading-tight">
-                                        {monitor.websiteName}
-                                    </CardTitle>
-                                    <p className="text-sm text-muted-foreground mt-1 line-clamp-1">
-                                        {monitor.targetType}
-                                    </p>
-                                </div>
-                                {monitor.status === "active" && (
-                                    <span className="flex-shrink-0 text-lg" title="Active">
-                                        🟢
-                                    </span>
-                                )}
-                                {monitor.status === "paused" && (
-                                    <span className="flex-shrink-0 text-lg" title="Paused">
-                                        ⏸
-                                    </span>
-                                )}
-                                {monitor.status === "error" && (
-                                    <span className="flex-shrink-0 text-lg" title="Error">
-                                        🔴
-                                    </span>
-                                )}
-                            </div>
-                        </CardHeader>
-                        <CardContent className="space-y-3">
-                            <div className="flex items-center gap-4 text-sm text-muted-foreground">
-                                <div className="flex items-center gap-1.5">
-                                    <Clock className="h-3.5 w-3.5" />
-                                    <span>{formatTimeAgo(monitor.lastChecked)}</span>
-                                </div>
-                                <div className="flex items-center gap-1.5">
-                                    <RefreshCw className="h-3.5 w-3.5" />
-                                    <span>{formatFrequency(monitor.frequency)}</span>
-                                </div>
-                            </div>
-
-                            <div className="flex items-center justify-between">
-                                {monitor.hasChanged ? (
-                                    <Badge variant="default" className="bg-yellow-500 hover:bg-yellow-600">
-                                        🟡 Changed
-                                    </Badge>
-                                ) : (
-                                    <Badge variant="outline">No change</Badge>
-                                )}
-
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    className="group-hover:text-primary"
-                                    asChild
-                                >
-                                    <Link to={`/navigate/monitors/${monitor._id}`}>
-                                        View Details
-                                        <ArrowRight className="ml-1 h-3.5 w-3.5" />
-                                    </Link>
-                                </Button>
-                            </div>
-                        </CardContent>
-                    </Card>
-                ))}
-            </div>
-        </div>
+      <div className="flex flex-1 items-center justify-center p-4" role="status" aria-label="Loading monitors">
+        <Loader2 className="h-8 w-8 animate-spin text-muted-foreground" />
+      </div>
     )
+  }
+
+  if (error) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-4 text-center">
+        <AlertCircle className="h-10 w-10 text-destructive" />
+        <div>
+          <h2 className="text-2xl font-semibold tracking-tight">Couldn't load your monitors</h2>
+          <p className="mt-2 text-muted-foreground">{error}</p>
+        </div>
+        <Button onClick={load}>Try again</Button>
+      </div>
+    )
+  }
+
+  if (monitors.length === 0) {
+    return (
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 p-4 text-center">
+        <div className="rounded-full bg-primary/10 p-4">
+          <Pin className="h-8 w-8 text-primary" />
+        </div>
+        <div className="max-w-md">
+          <h2 className="text-2xl font-semibold tracking-tight">Nothing pinned yet</h2>
+          <p className="mt-2 text-muted-foreground">
+            Pick a page, click the part you care about, and JustPing will watch it for you.
+          </p>
+        </div>
+        <Button asChild size="lg" className="mt-2">
+          <Link to="/navigate/pinning">
+            <Plus />
+            Create your first monitor
+          </Link>
+        </Button>
+      </div>
+    )
+  }
+
+  // Alerts arrive newest first, so the first match is the latest change.
+  const latestAlertFor = (id: string) => alerts.find((a) => a.monitorId === id)
+
+  return (
+    <div className="app-page">
+      <PageHeader title="Monitors" description="Everything you're watching, and what changed.">
+        <Button asChild>
+          <Link to="/navigate/pinning">
+            <Plus />
+            New monitor
+          </Link>
+        </Button>
+      </PageHeader>
+
+      <Summary monitors={monitors} alerts={alerts} />
+
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-3">
+        {monitors.map((monitor) => (
+          <MonitorCard
+            key={monitor._id}
+            monitor={monitor}
+            latestAlert={latestAlertFor(monitor._id)}
+            checking={monitor._id in checks}
+            error={cardErrors[monitor._id]}
+            onCheck={() => run(monitor, () => monitorApi.checkMonitor(monitor._id), true)}
+            onPause={() => run(monitor, () => monitorApi.updateMonitor(monitor._id, { status: "paused" }), false)}
+            onResume={() => run(monitor, () => monitorApi.updateMonitor(monitor._id, { status: "active" }), true)}
+            onEdit={() => setEditing(monitor)}
+            onDelete={() => setDeleting(monitor)}
+          />
+        ))}
+      </div>
+
+      <RecentChanges alerts={alerts} />
+
+      {editing && (
+        <EditMonitorDialog
+          monitor={editing}
+          onClose={() => setEditing(null)}
+          onSaved={(updated) => {
+            replaceMonitor(updated)
+            setEditing(null)
+          }}
+        />
+      )}
+      {deleting && (
+        <DeleteMonitorDialog
+          monitor={deleting}
+          onClose={() => setDeleting(null)}
+          onDeleted={() => {
+            setMonitors((current) => current.filter((m) => m._id !== deleting._id))
+            setAlerts((current) => current.filter((a) => a.monitorId !== deleting._id))
+            setDeleting(null)
+          }}
+        />
+      )}
+    </div>
+  )
 }
