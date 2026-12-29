@@ -443,9 +443,22 @@ export default function ElementSelector() {
   }, [loadedUrl, pinnedElement, navigate]);
 
   return (
-    <div className="flex flex-col h-full w-full p-4 gap-4 box-border">
+    <div className="app-page app-page--fill max-w-none">
+      <div className="flex items-center justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-semibold tracking-tight">Create Monitor</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Load a page, inspect the render, and pin the exact element you want to watch.
+          </p>
+        </div>
+        <Button variant="outline" size="sm" className="border-white/10 bg-white/[0.03] text-foreground/80 hover:bg-white/[0.06]">
+          Renderer Active
+        </Button>
+      </div>
+
+      <div className="relative flex min-h-0 flex-1 flex-col gap-4 box-border">
       {/* Viewport Container */}
-      <Card className="flex-1 flex flex-col overflow-hidden border-2 shadow-sm bg-background">
+      <Card className="min-h-0 flex-1 flex flex-col overflow-hidden border-2 shadow-sm bg-background">
         <CardHeader className="p-3 border-b space-y-0">
           {/* Viewport header with URL input and buttons */}
           <div className="flex items-center gap-2">
@@ -631,6 +644,7 @@ export default function ElementSelector() {
           </DialogHeader>
         </DialogContent>
       </Dialog>
+      </div>
     </div>
   );
 }

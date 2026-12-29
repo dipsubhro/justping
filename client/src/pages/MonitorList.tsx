@@ -137,12 +137,12 @@ export default function MonitorList() {
 
     // Monitor list view
     return (
-        <div className="flex flex-1 flex-col gap-6 p-6 overflow-auto">
+        <div className="app-page">
             <div className="flex items-center justify-between">
                 <div>
-                    <h1 className="text-3xl font-bold tracking-tight">Monitors</h1>
-                    <p className="text-muted-foreground mt-1">
-                        Manage and track all your website monitors
+                    <h1 className="text-2xl font-semibold tracking-tight">Monitors</h1>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        {monitors.length} configured
                     </p>
                 </div>
                 <Button asChild>
