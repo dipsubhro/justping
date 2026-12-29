@@ -3,8 +3,51 @@ import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AlertCircle, Bell, CheckCircle2, Loader2 } from "lucide-react";
-import { fetchAlerts, markAlertsAsChecked, type Alert } from "@/api/alerts";
+import { fetchAlerts, markAlertsAsChecked, shotSrc, type Alert } from "@/api/alerts";
 import { useDemo } from "@/context/DemoContext";
+
+/**
+ * Before / after / diff thumbnails for a visual-diff alert.
+ *
+ * Screenshots are owner-scoped on the API, so the browser must send the session
+ * cookie. Same-origin in production; in development the API is on another port,
+ * which is why these need crossOrigin credentials.
+ */
+function AlertShots({ alert }: { alert: Alert }) {
+    const panes = [
+        { label: "Before", src: shotSrc(alert.beforeUrl) },
+        { label: "After", src: shotSrc(alert.afterUrl) },
+        { label: "Diff", src: shotSrc(alert.diffUrl) },
+    ].filter((pane): pane is { label: string; src: string } => Boolean(pane.src));
+
+    if (panes.length === 0) return null;
+
+    return (
+        <div className="grid gap-3 sm:grid-cols-3">
+            {panes.map((pane) => (
+                <figure key={pane.label} className="space-y-1.5">
+                    <figcaption className="text-[0.7rem] font-medium uppercase tracking-wider text-muted-foreground/70">
+                        {pane.label}
+                    </figcaption>
+                    <a
+                        href={pane.src}
+                        target="_blank"
+                        rel="noreferrer"
+                        className="block overflow-hidden rounded-lg border border-white/10 bg-white/[0.02]"
+                    >
+                        <img
+                            src={pane.src}
+                            alt={`${pane.label} screenshot of the monitored element`}
+                            loading="lazy"
+                            crossOrigin="use-credentials"
+                            className="h-36 w-full object-cover object-top"
+                        />
+                    </a>
+                </figure>
+            ))}
+        </div>
+    );
+}
 
 export default function Alerts() {
     const [alerts, setAlerts] = useState<Alert[]>([]);
@@ -59,19 +102,33 @@ export default function Alerts() {
         return date.toLocaleDateString();
     };
 
-    // Get alert title from payload
+    // Alert heading: prefer the monitor's name, fall back to the watched URL.
     const getAlertTitle = (alert: Alert) => {
+        if (alert.monitorName) return alert.monitorName;
+        if (alert.url) return `Change on ${alert.url}`;
+
+        // Legacy webhook alerts.
         const payload = alert.payload;
-        if (payload.watch_title) return String(payload.watch_title);
-        if (payload.watch_url) return `Change on ${String(payload.watch_url)}`;
-        return alert.monitorName || "Monitor Alert";
+        if (payload?.watch_title) return String(payload.watch_title);
+        if (payload?.watch_url) return `Change on ${String(payload.watch_url)}`;
+        return "Monitor Alert";
     };
 
-    // Get alert message from payload
+    // Describe how much of the pinned element changed.
     const getAlertMessage = (alert: Alert) => {
+        if (alert.sizeChanged) {
+            return "The pinned element changed size.";
+        }
+        if (typeof alert.diffRatio === "number" && alert.diffRatio > 0) {
+            const pct = alert.diffRatio * 100;
+            const shown = pct < 0.01 ? "<0.01" : pct.toFixed(2);
+            return `${shown}% of the pinned element changed.`;
+        }
+
+        // Legacy webhook alerts.
         const payload = alert.payload;
-        if (payload.diff) return `Content changed: ${String(payload.diff).slice(0, 150)}...`;
-        if (payload.current_snapshot) {
+        if (payload?.diff) return `Content changed: ${String(payload.diff).slice(0, 150)}...`;
+        if (payload?.current_snapshot) {
             const snapshot = String(payload.current_snapshot);
             return snapshot.length > 150 ? `${snapshot.slice(0, 150)}...` : snapshot;
         }
@@ -96,17 +153,22 @@ export default function Alerts() {
     }
 
     return (
-        <div className="h-full flex flex-col p-4 md:p-6 max-w-5xl mx-auto w-full space-y-6">
-            <div className="flex items-center justify-between">
+        <div className="app-page max-w-5xl">
+            <div className="flex items-center justify-between gap-4">
                 <div>
-                    <h2 className="text-3xl font-bold tracking-tight">Alerts</h2>
-                    <p className="text-muted-foreground mt-1">
-                        Notifications from your monitored pages.
+                    <h2 className="text-2xl font-semibold tracking-tight">Alerts</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        Review recent notifications from your monitors.
                     </p>
                 </div>
-                <Badge variant="outline" className="px-3 py-1">
-                    {alerts.length} total
-                </Badge>
+                <div className="flex items-center gap-2">
+                    <Badge variant="outline" className="border-primary/25 bg-primary/10 px-3 py-1 text-primary">
+                        {alerts.filter((alert) => !alert.checked).length} unread
+                    </Badge>
+                    <Badge variant="outline" className="border-white/10 bg-white/[0.03] px-3 py-1 text-foreground/75">
+                        {alerts.length} total
+                    </Badge>
+                </div>
             </div>
 
             {alerts.length === 0 ? (
@@ -125,44 +187,56 @@ export default function Alerts() {
                 <ScrollArea className="flex-1 -mx-4 px-4">
                     <div className="space-y-4 pb-8">
                         {alerts.map((alert) => (
-                            <Card 
-                                key={alert._id} 
-                                className={`p-4 flex flex-col sm:flex-row gap-4 items-start sm:items-center hover:bg-secondary/10 transition-colors border-l-4 ${
+                            <Card
+                                key={alert._id}
+                                className={`p-4 flex flex-col gap-4 hover:bg-secondary/10 transition-colors border-l-4 ${
                                     alert.checked ? 'opacity-70' : ''
                                 }`}
                                 style={{ borderLeftColor: '#3b82f6' }}
                             >
-                                <div className="shrink-0 mt-1 sm:mt-0">
-                                    {alert.checked ? (
-                                        <CheckCircle2 className="h-5 w-5 text-muted-foreground" />
-                                    ) : (
-                                        <Bell className="h-5 w-5 text-blue-500" />
-                                    )}
-                                </div>
-                                <div className="flex-1 space-y-1">
-                                    <div className="flex items-center gap-2">
-                                        <h3 className="font-semibold text-base">{getAlertTitle(alert)}</h3>
-                                        {!alert.checked && (
-                                            <Badge className="bg-blue-500/15 text-blue-600 border-blue-500/20">
-                                                New
-                                            </Badge>
+                                <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
+                                    <div className="shrink-0 mt-1 sm:mt-0">
+                                        {alert.checked ? (
+                                            <CheckCircle2 className="h-5 w-5 text-muted-foreground" />
+                                        ) : (
+                                            <Bell className="h-5 w-5 text-blue-500" />
                                         )}
                                     </div>
-                                    <p className="text-sm text-muted-foreground leading-relaxed">
-                                        {getAlertMessage(alert)}
-                                    </p>
-                                    <div className="flex items-center gap-4 pt-1 text-xs text-muted-foreground/70">
-                                        {alert.monitorName && (
-                                            <>
-                                                <span className="flex items-center gap-1">
-                                                    Monitor: <span className="font-medium text-foreground/80">{alert.monitorName}</span>
-                                                </span>
-                                                <span>•</span>
-                                            </>
-                                        )}
-                                        <span>{formatRelativeTime(alert.receivedAt)}</span>
+                                    <div className="flex-1 space-y-1">
+                                        <div className="flex items-center gap-2">
+                                            <h3 className="font-semibold text-base">{getAlertTitle(alert)}</h3>
+                                            {!alert.checked && (
+                                                <Badge className="bg-blue-500/15 text-blue-600 border-blue-500/20">
+                                                    New
+                                                </Badge>
+                                            )}
+                                        </div>
+                                        <p className="text-sm text-muted-foreground leading-relaxed">
+                                            {getAlertMessage(alert)}
+                                        </p>
+                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-muted-foreground/70">
+                                            {alert.monitorName && (
+                                                <>
+                                                    <span className="flex items-center gap-1">
+                                                        Monitor: <span className="font-medium text-foreground/80">{alert.monitorName}</span>
+                                                    </span>
+                                                    <span>•</span>
+                                                </>
+                                            )}
+                                            {alert.selector && (
+                                                <>
+                                                    <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[0.7rem] text-foreground/75">
+                                                        {alert.selector}
+                                                    </code>
+                                                    <span>•</span>
+                                                </>
+                                            )}
+                                            <span>{formatRelativeTime(alert.receivedAt)}</span>
+                                        </div>
                                     </div>
                                 </div>
+
+                                <AlertShots alert={alert} />
                             </Card>
                         ))}
 

@@ -1,31 +1,22 @@
 package main
 
 import (
-	"bytes"
+	"context"
 	"encoding/json"
-	"fmt"
-	"io"
-	"justping/backend/internal/database"
-	"justping/backend/internal/handlers"
-	"justping/backend/internal/renderer"
 	"log"
 	"net/http"
 	"os"
+	"os/signal"
+	"syscall"
+	"time"
+
+	"justping/backend/internal/database"
+	"justping/backend/internal/handlers"
+	"justping/backend/internal/renderer"
+	"justping/backend/internal/scheduler"
 
 	"github.com/joho/godotenv"
 )
-
-type WatchRequest struct {
-	URL string `json:"url"`
-}
-
-type DebugResponse struct {
-	ReceivedURL           string `json:"received_url"`
-	ChangeDetectionURL    string `json:"changedetection_url"`
-	ChangeDetectionStatus int    `json:"changedetection_status"`
-	ChangeDetectionBody   string `json:"changedetection_body"`
-	Error                 string `json:"error,omitempty"`
-}
 
 func main() {
 	// Load .env file
@@ -33,8 +24,12 @@ func main() {
 		log.Println("No .env file found, using system environment variables")
 	}
 
-	// Start headless browser (go-rod)
-	renderer.InitBrowser()
+	// Start the headless browser. A failure here is not fatal: the browser only
+	// powers screenshot capture and the element picker, and we'd rather serve a
+	// degraded API than refuse to boot.
+	if err := renderer.InitBrowser(); err != nil {
+		log.Printf("WARNING: headless browser unavailable, capture and /api/render disabled: %v", err)
+	}
 	defer renderer.CloseBrowser()
 
 	// Connect to MongoDB
@@ -47,124 +42,68 @@ func main() {
 	}
 	defer database.Disconnect()
 
+	// Start the visual-diff scheduler
+	sched := scheduler.New(handlers.ShotStore())
+	sched.Start()
+	defer sched.Stop()
+
+	mux := http.NewServeMux()
+
 	// Monitor API routes
-	http.HandleFunc("/api/monitors", handlers.ListMonitors)
-	http.HandleFunc("/api/monitors/create", handlers.CreateMonitor)
-	http.HandleFunc("/api/monitors/", handlers.MonitorByID)
+	mux.HandleFunc("/api/monitors", handlers.ListMonitors)
+	mux.HandleFunc("/api/monitors/create", handlers.CreateMonitor)
+	mux.HandleFunc("/api/monitors/", handlers.MonitorByID)
 
 	// Alert API routes
-	http.HandleFunc("/api/webhook", handlers.HandleWebhook)
-	http.HandleFunc("/api/alerts", handlers.ListAlerts)
-	http.HandleFunc("/api/alerts/mark-checked", handlers.MarkAlertsAsChecked)
+	mux.HandleFunc("/api/alerts", handlers.ListAlerts)
+	mux.HandleFunc("/api/alerts/mark-checked", handlers.MarkAlertsAsChecked)
 
-	// Existing watch route
-	http.HandleFunc("/api/watch", handleWatch)
+	// Screenshot delivery
+	mux.HandleFunc("/api/shots/", handlers.HandleShot)
 
-	// Headless-browser render endpoint
-	http.HandleFunc("/api/render", handlers.HandleRender)
+	// Headless-browser render endpoint (element picker)
+	mux.HandleFunc("/api/render", handlers.HandleRender)
 
 	// Health check endpoint
-	http.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
+	mux.HandleFunc("/health", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusOK)
-		json.NewEncoder(w).Encode(map[string]string{
+		json.NewEncoder(w).Encode(map[string]any{
 			"status":  "healthy",
 			"service": "justping-backend",
+			"browser": renderer.Available(),
 		})
 	})
-	
-	port := "3002"
-	log.Printf("Server starting on port %s\n", port)
-	log.Printf("Monitor API: http://localhost:%s/api/monitors\n", port)
-	if err := http.ListenAndServe(":"+port, nil); err != nil {
-		log.Fatal(err)
-	}
-}
 
-func handleWatch(w http.ResponseWriter, r *http.Request) {
-	// Set CORS headers for all requests
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "POST, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
-
-	// Handle preflight OPTIONS request
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
+	port := os.Getenv("PORT")
+	if port == "" {
+		port = "3002"
 	}
 
-	// Only accept POST
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
+	srv := &http.Server{
+		Addr:              ":" + port,
+		Handler:           mux,
+		ReadHeaderTimeout: 10 * time.Second,
 	}
 
-	// Parse request body
-	var req WatchRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
-		log.Printf("Error decoding request: %v\n", err)
-		respondWithDebug(w, DebugResponse{
-			Error: fmt.Sprintf("Invalid JSON: %v", err),
-		}, http.StatusBadRequest)
-		return
+	go func() {
+		log.Printf("Server starting on port %s\n", port)
+		log.Printf("Monitor API: http://localhost:%s/api/monitors\n", port)
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			log.Fatal(err)
+		}
+	}()
+
+	// Wait for SIGINT/SIGTERM so the deferred cleanup above actually runs —
+	// containers stop with SIGTERM, and an orphaned Chromium leaks memory.
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, os.Interrupt, syscall.SIGTERM)
+	<-quit
+	log.Println("Shutting down...")
+
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		log.Printf("Server shutdown error: %v", err)
 	}
-
-	log.Printf("Received URL: %s\n", req.URL)
-
-	// Forward to changedetection.io
-	changeDetectionURL := "http://localhost:5000/api/v1/watch"
-	payload, _ := json.Marshal(map[string]string{"url": req.URL})
-	
-	httpReq, err := http.NewRequest("POST", changeDetectionURL, bytes.NewBuffer(payload))
-	if err != nil {
-		log.Printf("Error creating request: %v\n", err)
-		respondWithDebug(w, DebugResponse{
-			ReceivedURL: req.URL,
-			Error:       fmt.Sprintf("Request creation failed: %v", err),
-		}, http.StatusInternalServerError)
-		return
-	}
-
-	// Set headers
-	httpReq.Header.Set("Content-Type", "application/json")
-	apiKey := os.Getenv("CHANGEDETECTION_API_KEY")
-	if apiKey == "" {
-		apiKey = "your-api-key-here" // fallback
-	}
-	httpReq.Header.Set("x-api-key", apiKey)
-
-	// Send request
-	resp, err := http.DefaultClient.Do(httpReq)
-	if err != nil {
-		log.Printf("Error forwarding to changedetection.io: %v\n", err)
-		respondWithDebug(w, DebugResponse{
-			ReceivedURL:        req.URL,
-			ChangeDetectionURL: changeDetectionURL,
-			Error:              fmt.Sprintf("Forward failed: %v", err),
-		}, http.StatusBadGateway)
-		return
-	}
-	defer resp.Body.Close()
-
-	// Read response body
-	body, _ := io.ReadAll(resp.Body)
-	bodyStr := string(body)
-
-	log.Printf("ChangeDetection Status: %d\n", resp.StatusCode)
-	log.Printf("ChangeDetection Response: %s\n", bodyStr)
-
-	// Return debug response
-	respondWithDebug(w, DebugResponse{
-		ReceivedURL:           req.URL,
-		ChangeDetectionURL:    changeDetectionURL,
-		ChangeDetectionStatus: resp.StatusCode,
-		ChangeDetectionBody:   bodyStr,
-	}, http.StatusOK)
-}
-
-func respondWithDebug(w http.ResponseWriter, debug DebugResponse, statusCode int) {
-	w.Header().Set("Content-Type", "application/json")
-	w.Header().Set("Access-Control-Allow-Origin", "*") // Enable CORS for frontend
-	w.WriteHeader(statusCode)
-	json.NewEncoder(w).Encode(debug)
 }

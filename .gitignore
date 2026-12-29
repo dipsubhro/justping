@@ -40,3 +40,10 @@ client/waitlist.json
 # (Auth ignores are covered by General .env and node_modules)
 logs
 
+
+# Env backups
+.env.bak*
+*.env.bak*
+
+# Runtime screenshot storage
+backend/data/
