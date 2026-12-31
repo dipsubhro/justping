@@ -15,21 +15,6 @@ services:
       retries: 5
       start_period: 10s
 
-  # changedetection.io - Internal only (no port exposed)
-  changedetection:
-    image: dgtlmoon/changedetection.io:latest
-    container_name: justping-changedetection
-    restart: unless-stopped
-    environment:
-      - PLAYWRIGHT_DRIVER_URL=
-      - BASE_URL=http://changedetection:5000
-    volumes:
-      - changedetection_data:/datastore
-    networks:
-      - justping-network
-    depends_on:
-      - mongodb
-
   # Auth Service (Node/Express) - Publicly exposed on port 8787
   auth:
     build:
@@ -43,7 +28,7 @@ services:
       - MONGODB_URI=mongodb://mongodb:27017/justping
       - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET}
       - PORT=8787
-      - BASE_URL=http://141.148.219.221:8787
+      - BASE_URL=${BASE_URL}
       - TRUSTED_ORIGINS=${TRUSTED_ORIGINS}
       - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
       - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
@@ -54,6 +39,10 @@ services:
         condition: service_healthy
 
   # Backend API (Go) - Publicly exposed on port 3002
+  #
+  # Also runs the visual-diff scheduler, which drives a headless Chromium
+  # bundled in the image. Screenshots live on a named volume so they survive
+  # redeploys.
   backend:
     build:
       context: ./backend
@@ -63,18 +52,23 @@ services:
     ports:
       - "3002:3002"
     environment:
-      - CHANGEDETECTION_API_KEY=${CHANGEDETECTION_API_KEY}
       - MONGODB_URI=mongodb://mongodb:27017
       - AUTH_SERVICE_URL=http://auth:8787
-      - CHANGEDETECTION_BASE_URL=http://changedetection:5000
+      - SCREENSHOT_DIR=/app/data/screenshots
+      - CHROME_BIN=/usr/bin/chromium
+      - ALLOWED_ORIGIN=${ALLOWED_ORIGIN}
+      - JUSTPING_WORKERS=${JUSTPING_WORKERS:-3}
+    volumes:
+      - screenshots_data:/app/data/screenshots
+    # Chromium is memory-hungry; the renderer passes --disable-dev-shm-usage,
+    # but give it headroom anyway so tab crashes don't show up as capture errors.
+    shm_size: 512mb
     networks:
       - justping-network
     depends_on:
       mongodb:
         condition: service_healthy
       auth:
-        condition: service_started
-      changedetection:
         condition: service_started
 
 networks:
@@ -83,4 +77,4 @@ networks:
 
 volumes:
   mongodb_data:
-  changedetection_data:
+  screenshots_data:

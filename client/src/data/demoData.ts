@@ -74,10 +74,9 @@ export const DEMO_ALERTS: Alert[] = [
         monitorName: "Competitor Pricing",
         checked: false,
         receivedAt: new Date(now.getTime() - 45 * 60 * 1000).toISOString(),
-        payload: {
-            watch_url: "https://example.com/pricing",
-            diff: "Price drop! $199 -> $179"
-        }
+        url: "https://example.com/pricing",
+        selector: "#price-table",
+        diffRatio: 0.0412
     },
     {
         _id: "alert_2",
@@ -86,10 +85,10 @@ export const DEMO_ALERTS: Alert[] = [
         monitorName: "Internal Dashboard",
         checked: true,
         receivedAt: new Date(now.getTime() - 10 * 60 * 1000).toISOString(),
-        payload: {
-            watch_title: "Dashboard Error",
-            current_snapshot: "500 Internal Server Error"
-        }
+        url: "https://dashboard.internal/status",
+        selector: ".status-banner",
+        sizeChanged: true,
+        diffRatio: 1
     },
     {
         _id: "alert_3",
@@ -98,9 +97,8 @@ export const DEMO_ALERTS: Alert[] = [
         monitorName: "Google Production",
         checked: true,
         receivedAt: new Date(now.getTime() - 2 * 24 * 60 * 60 * 1000).toISOString(),
-        payload: {
-            watch_url: "https://google.com",
-            diff: "Status code changed: 200 -> 200 (Stable)"
-        }
+        url: "https://google.com",
+        selector: "body > div.header",
+        diffRatio: 0.0073
     }
 ];

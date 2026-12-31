@@ -3,100 +3,27 @@ package handlers
 import (
 	"context"
 	"encoding/json"
-	"io"
-	"justping/backend/internal/auth"
-	"justping/backend/internal/database"
-	"justping/backend/internal/models"
 	"log"
 	"net/http"
 	"os"
 	"time"
 
+	"justping/backend/internal/auth"
+	"justping/backend/internal/database"
+	"justping/backend/internal/models"
+
 	"go.mongodb.org/mongo-driver/bson"
-	"go.mongodb.org/mongo-driver/bson/primitive"
 	"go.mongodb.org/mongo-driver/mongo/options"
 )
 
-// HandleWebhook receives webhook POST requests from changedetection.io
-// This is a public endpoint - no authentication required
-func HandleWebhook(w http.ResponseWriter, r *http.Request) {
-	enableCORS(w)
-
-	if r.Method == http.MethodOptions {
-		w.WriteHeader(http.StatusOK)
-		return
+// shotURL turns a storage key into a path the dashboard can load. It stays
+// relative so it resolves correctly whether the API is same-origin behind a
+// reverse proxy or on its own host in local development.
+func shotURL(key string) string {
+	if key == "" {
+		return ""
 	}
-
-	if r.Method != http.MethodPost {
-		http.Error(w, "Method not allowed", http.StatusMethodNotAllowed)
-		return
-	}
-
-	// Read raw body for storage
-	body, err := io.ReadAll(r.Body)
-	if err != nil {
-		log.Printf("Webhook: failed to read body: %v", err)
-		http.Error(w, "Failed to read request body", http.StatusBadRequest)
-		return
-	}
-
-	// Parse to extract watch_uuid
-	var payload map[string]interface{}
-	if err := json.Unmarshal(body, &payload); err != nil {
-		log.Printf("Webhook: failed to parse JSON: %v", err)
-		http.Error(w, "Invalid JSON payload", http.StatusBadRequest)
-		return
-	}
-
-	watchUUID, ok := payload["watch_uuid"].(string)
-	if !ok || watchUUID == "" {
-		log.Printf("Webhook: missing watch_uuid in payload")
-		http.Error(w, "Missing watch_uuid in payload", http.StatusBadRequest)
-		return
-	}
-
-	log.Printf("Webhook received for watch_uuid: %s", watchUUID)
-
-	// Find the monitor by changeDetectionUuid
-	monitorsCollection := database.GetMonitorsCollection()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-
-	var monitor models.Monitor
-	err = monitorsCollection.FindOne(ctx, bson.M{"changeDetectionUuid": watchUUID}).Decode(&monitor)
-	if err != nil {
-		log.Printf("Webhook: no monitor found for watch_uuid %s: %v", watchUUID, err)
-		http.Error(w, "Monitor not found for this watch_uuid", http.StatusNotFound)
-		return
-	}
-
-	// Create alert document
-	alert := models.Alert{
-		ID:         primitive.NewObjectID(),
-		UserID:     monitor.UserID,
-		MonitorID:  monitor.ID,
-		Checked:    false,
-		ReceivedAt: time.Now(),
-		Payload:    bson.Raw(body),
-	}
-
-	// Insert into alerts collection
-	alertsCollection := database.GetAlertsCollection()
-	_, err = alertsCollection.InsertOne(ctx, alert)
-	if err != nil {
-		log.Printf("Webhook: failed to insert alert: %v", err)
-		http.Error(w, "Failed to store alert", http.StatusInternalServerError)
-		return
-	}
-
-	log.Printf("Alert created for user %s, monitor %s", monitor.UserID, monitor.ID.Hex())
-
-	w.Header().Set("Content-Type", "application/json")
-	w.WriteHeader(http.StatusOK)
-	json.NewEncoder(w).Encode(map[string]string{
-		"status":  "ok",
-		"message": "Alert created successfully",
-	})
+	return "/api/shots/" + key
 }
 
 // ListAlerts handles GET /api/alerts - returns alerts for the authenticated user
@@ -149,38 +76,62 @@ func ListAlerts(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	// Build response with parsed payload and monitor name lookup
-	monitorsCollection := database.GetMonitorsCollection()
-	var response []models.AlertResponse
+	// Resolve monitor names in one query rather than once per alert.
+	monitorNames := map[string]string{}
+	if len(alerts) > 0 {
+		ids := make([]any, 0, len(alerts))
+		seen := map[string]bool{}
+		for _, a := range alerts {
+			if !seen[a.MonitorID.Hex()] {
+				seen[a.MonitorID.Hex()] = true
+				ids = append(ids, a.MonitorID)
+			}
+		}
 
+		monCursor, err := database.GetMonitorsCollection().Find(
+			ctx, bson.M{"_id": bson.M{"$in": ids}},
+		)
+		if err == nil {
+			var monitors []models.Monitor
+			if err := monCursor.All(ctx, &monitors); err == nil {
+				for _, m := range monitors {
+					monitorNames[m.ID.Hex()] = m.WebsiteName
+				}
+			}
+			monCursor.Close(ctx)
+		} else {
+			log.Printf("Alerts: monitor lookup failed: %v", err)
+		}
+	}
+
+	response := make([]models.AlertResponse, 0, len(alerts))
 	for _, alert := range alerts {
-		// Parse payload from bson.Raw to map
-		var payloadMap map[string]interface{}
-		if err := bson.Unmarshal(alert.Payload, &payloadMap); err != nil {
-			payloadMap = map[string]interface{}{"raw": string(alert.Payload)}
-		}
-
-		// Look up monitor name
-		var monitor models.Monitor
-		var monitorName string
-		if err := monitorsCollection.FindOne(ctx, bson.M{"_id": alert.MonitorID}).Decode(&monitor); err == nil {
-			monitorName = monitor.WebsiteName
-		}
-
-		response = append(response, models.AlertResponse{
+		item := models.AlertResponse{
 			ID:          alert.ID,
 			UserID:      alert.UserID,
 			MonitorID:   alert.MonitorID,
-			MonitorName: monitorName,
+			MonitorName: monitorNames[alert.MonitorID.Hex()],
 			Checked:     alert.Checked,
 			ReceivedAt:  alert.ReceivedAt,
-			Payload:     payloadMap,
-		})
-	}
+			URL:         alert.URL,
+			Selector:    alert.Selector,
+			DiffRatio:   alert.DiffRatio,
+			SizeChanged: alert.SizeChanged,
+			BeforeURL:   shotURL(alert.BeforeKey),
+			AfterURL:    shotURL(alert.AfterKey),
+			DiffURL:     shotURL(alert.DiffKey),
+		}
 
-	// Return empty array if no alerts
-	if response == nil {
-		response = []models.AlertResponse{}
+		// Legacy alerts from the webhook era carry an opaque payload instead of
+		// screenshots; surface it so old rows still render.
+		if len(alert.Payload) > 0 {
+			var payloadMap map[string]any
+			if err := bson.Unmarshal(alert.Payload, &payloadMap); err == nil {
+				item.Payload = payloadMap
+			}
+		}
+
+		response = append(response, item)
 	}
 
 	w.Header().Set("Content-Type", "application/json")
@@ -234,8 +185,8 @@ func MarkAlertsAsChecked(w http.ResponseWriter, r *http.Request) {
 	log.Printf("Marked %d alerts as checked for user %s", result.ModifiedCount, userID)
 
 	w.Header().Set("Content-Type", "application/json")
-	json.NewEncoder(w).Encode(map[string]interface{}{
-		"status":       "ok",
-		"markedCount":  result.ModifiedCount,
+	json.NewEncoder(w).Encode(map[string]any{
+		"status":      "ok",
+		"markedCount": result.ModifiedCount,
 	})
 }

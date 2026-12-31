@@ -4,9 +4,10 @@ import (
 	"context"
 	"encoding/json"
 	"justping/backend/internal/auth"
-	"justping/backend/internal/changedetection"
 	"justping/backend/internal/database"
 	"justping/backend/internal/models"
+	"justping/backend/internal/renderer"
+	"justping/backend/internal/shots"
 	"log"
 	"net/http"
 	"os"
@@ -18,10 +19,60 @@ import (
 )
 
 func enableCORS(w http.ResponseWriter) {
-	w.Header().Set("Access-Control-Allow-Origin", "http://localhost:5173")
+	// Behind the single-origin reverse proxy this is redundant, but it keeps
+	// local development (vite on :5173) and any split-origin deploy working.
+	origin := os.Getenv("ALLOWED_ORIGIN")
+	if origin == "" {
+		origin = "http://localhost:5173"
+	}
+	w.Header().Set("Access-Control-Allow-Origin", origin)
 	w.Header().Set("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS")
 	w.Header().Set("Access-Control-Allow-Headers", "Content-Type, Authorization")
 	w.Header().Set("Access-Control-Allow-Credentials", "true")
+}
+
+// captureBaselineAsync takes the monitor's first screenshot in the background,
+// so creating a monitor returns immediately instead of blocking on a full page
+// render. If it fails, the scheduler seeds the baseline on the first due check.
+func captureBaselineAsync(monitorID primitive.ObjectID, url, selector string) {
+	go func() {
+		id := monitorID.Hex()
+		defer func() {
+			if r := recover(); r != nil {
+				log.Printf("Baseline capture panicked for %s: %v", id, r)
+			}
+		}()
+
+		if !renderer.Available() {
+			log.Printf("Baseline capture skipped for %s: no browser available", id)
+			return
+		}
+
+		png, err := renderer.CaptureElement(renderer.CaptureOptions{URL: url, Selector: selector})
+		if err != nil {
+			log.Printf("Baseline capture failed for %s: %v", id, err)
+			return
+		}
+
+		key, err := shotStore.Put(id, shots.BaselineName, png)
+		if err != nil {
+			log.Printf("Baseline store failed for %s: %v", id, err)
+			return
+		}
+
+		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+		defer cancel()
+
+		_, err = database.GetMonitorsCollection().UpdateOne(ctx,
+			bson.M{"_id": monitorID},
+			bson.M{"$set": bson.M{"baselineKey": key, "lastChecked": time.Now()}},
+		)
+		if err != nil {
+			log.Printf("Baseline update failed for %s: %v", id, err)
+			return
+		}
+		log.Printf("Baseline captured for monitor %s", id)
+	}()
 }
 
 // ListMonitors handles GET /api/monitors
@@ -145,60 +196,34 @@ func CreateMonitor(w http.ResponseWriter, r *http.Request) {
 		req.Frequency = models.Frequency{Value: 5, Unit: "minutes"}
 	}
 
-	// Create watch on changedetection.io
-	changeDetectionBaseURL := os.Getenv("CHANGEDETECTION_BASE_URL")
-	if changeDetectionBaseURL == "" {
-		changeDetectionBaseURL = "http://localhost:5000"
-	}
-	changeDetectionAPIKey := os.Getenv("CHANGEDETECTION_API_KEY")
-	
-	cdClient := changedetection.NewClient(changeDetectionBaseURL, changeDetectionAPIKey)
-	
-	// Prepare watch request
-	watchReq := changedetection.CreateWatchRequest{
-		URL:              req.URL,
-		Title:            req.WebsiteName,
-		TimeBetweenCheck: changedetection.MapFrequencyToTimeBetweenCheck(req.Frequency),
-		NotificationMuted: !req.AlertsEnabled,
-	}
-	
-	// Create watch on changedetection.io
-	watchUUID, err := cdClient.CreateWatch(watchReq)
-	if err != nil {
-		log.Printf("ChangeDetection.io error: %v", err)
-		http.Error(w, "Failed to create monitor on change detection service", http.StatusInternalServerError)
-		return
-	}
-	
-	log.Printf("Created watch on changedetection.io for URL: %s, UUID: %s", req.URL, watchUUID)
-
 	// Create monitor document
 	now := time.Now()
-	
+
 	// Prepare duration pointer
 	var duration *models.Duration
 	if req.Duration.Type != "" {
 		duration = &req.Duration
 	}
-	
+
 	monitor := models.Monitor{
-		ID:                  primitive.NewObjectID(),
-		UserID:              userID,
-		WebsiteName:         req.WebsiteName,
-		TargetType:          req.TargetType,
-		URL:                 req.URL,
-		Selector:            req.Selector,
-		Status:              "active",
-		LastChecked:         now,
-		Frequency:           req.Frequency,
-		HasChanged:          false,
-		CreatedAt:           now,
-		UpdatedAt:           now,
-		ChangeDetectionUUID: watchUUID,
-		Duration:            duration,
-		AlertsEnabled:       req.AlertsEnabled,
-		NotificationMethod:  req.NotificationMethod,
-		DetectionMode:       req.DetectionMode,
+		ID:                 primitive.NewObjectID(),
+		UserID:             userID,
+		WebsiteName:        req.WebsiteName,
+		TargetType:         req.TargetType,
+		URL:                req.URL,
+		Selector:           req.Selector,
+		Status:             "active",
+		LastChecked:        now,
+		Frequency:          req.Frequency,
+		HasChanged:         false,
+		CreatedAt:          now,
+		UpdatedAt:          now,
+		Duration:           duration,
+		AlertsEnabled:      req.AlertsEnabled,
+		NotificationMethod: req.NotificationMethod,
+		DetectionMode:      req.DetectionMode,
+		DiffThreshold:      req.DiffThreshold,
+		NextCheckAt:        now.Add(req.Frequency.Interval()),
 	}
 
 	// Insert into MongoDB
@@ -214,6 +239,9 @@ func CreateMonitor(w http.ResponseWriter, r *http.Request) {
 	}
 
 	log.Printf("Created monitor %v for user %s", result.InsertedID, userID)
+
+	// Seed the visual baseline in the background.
+	captureBaselineAsync(monitor.ID, monitor.URL, monitor.Selector)
 
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(http.StatusCreated)
@@ -349,6 +377,15 @@ func deleteMonitor(w http.ResponseWriter, r *http.Request, monitorID primitive.O
 	if result.DeletedCount == 0 {
 		http.Error(w, "Monitor not found", http.StatusNotFound)
 		return
+	}
+
+	// Drop this monitor's alerts and screenshots so deleting actually reclaims
+	// the disk it was using.
+	if _, err := database.GetAlertsCollection().DeleteMany(ctx, bson.M{"monitorId": monitorID}); err != nil {
+		log.Printf("Failed to delete alerts for monitor %s: %v", monitorID.Hex(), err)
+	}
+	if err := shotStore.DeleteMonitor(monitorID.Hex()); err != nil {
+		log.Printf("Failed to delete screenshots for monitor %s: %v", monitorID.Hex(), err)
 	}
 
 	w.Header().Set("Content-Type", "application/json")

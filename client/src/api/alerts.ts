@@ -7,7 +7,36 @@ export interface Alert {
   monitorName?: string;
   checked: boolean;
   receivedAt: string;
-  payload: Record<string, unknown>;
+
+  /** The page that was being watched. */
+  url?: string;
+  /** The pinned element's CSS selector. */
+  selector?: string;
+
+  /** Fraction of pixels that changed, 0..1. */
+  diffRatio?: number;
+  /** True when the element's dimensions changed; no pixel diff exists. */
+  sizeChanged?: boolean;
+
+  /** Screenshot paths, relative to the API origin. */
+  beforeUrl?: string;
+  afterUrl?: string;
+  diffUrl?: string;
+
+  /** Only present on alerts created before visual diffing. */
+  payload?: Record<string, unknown>;
+}
+
+/**
+ * Resolve a screenshot path returned by the API into a loadable URL.
+ *
+ * The API returns root-relative paths so they work unchanged behind a
+ * single-origin reverse proxy; in development the API lives on another port, so
+ * they need the API origin prefixed.
+ */
+export function shotSrc(path?: string): string | undefined {
+  if (!path) return undefined;
+  return `${API_BASE_URL}${path}`;
 }
 
 export interface MarkCheckedResponse {

@@ -72,26 +72,32 @@ export function AppSidebar() {
         navigate('/')
     }
 
+    const menuItemLabelClassName = "group-data-[collapsible=icon]:hidden"
+
     return (
-        <Sidebar>
-            <SidebarContent>
+        <Sidebar collapsible="icon">
+            <SidebarContent className="group-data-[collapsible=icon]:justify-center group-data-[collapsible=icon]:px-0">
                 {/* Logo Section */}
-                <Link to="/" className="block p-4 mb-2 hover:bg-accent/50 transition-colors">
+                <Link
+                    to="/"
+                    className="mx-2 mb-2 block rounded-lg p-4 transition-colors hover:bg-accent/50 group-data-[collapsible=icon]:hidden"
+                >
                     <div className="flex items-center gap-2 px-2">
                         <Bell className="h-5 w-5 text-primary" />
                         <span className="text-lg font-bold">JustPing</span>
                     </div>
                 </Link>
 
-                <SidebarGroup>
+                <SidebarGroup className="group-data-[collapsible=icon]:px-0">
                     <SidebarGroupLabel>Main Navigation</SidebarGroupLabel>
                     <SidebarGroupContent>
-                        <SidebarMenu>
+                        <SidebarMenu className="group-data-[collapsible=icon]:items-center">
                             {mainItems.map((item) => (
                                 <SidebarMenuItem key={item.title}>
                                     <SidebarMenuButton 
-                                        asChild 
+                                        asChild
                                         isActive={pathname === item.url || (item.url === "/navigate" && pathname === "/navigate/dashboard")}
+                                        tooltip={item.title}
                                     >
                                         <Link to={item.url}>
                                             <div className="relative flex items-center justify-center">
@@ -103,7 +109,7 @@ export function AppSidebar() {
                                                     </span>
                                                 )}
                                             </div>
-                                            <span>{item.title}</span>
+                                            <span className={menuItemLabelClassName}>{item.title}</span>
                                         </Link>
                                     </SidebarMenuButton>
                                 </SidebarMenuItem>
@@ -113,23 +119,24 @@ export function AppSidebar() {
                 </SidebarGroup>
             </SidebarContent>
 
-            <SidebarFooter>
-                <SidebarMenu>
+            <SidebarFooter className="group-data-[collapsible=icon]:px-0">
+                <SidebarMenu className="group-data-[collapsible=icon]:items-center">
                     {footerItems.map((item) => (
                         <SidebarMenuItem key={item.title}>
                             {item.title === "Sign Out" ? (
                                 <SidebarMenuButton
                                     onClick={handleSignOut}
-                                    className="text-red-500 hover:text-red-600 hover:bg-red-50 cursor-pointer"
+                                    className="cursor-pointer text-red-500 hover:bg-red-50 hover:text-red-600"
+                                    tooltip={item.title}
                                 >
                                     <item.icon />
-                                    <span>{item.title}</span>
+                                    <span className={menuItemLabelClassName}>{item.title}</span>
                                 </SidebarMenuButton>
                             ) : (
-                                <SidebarMenuButton asChild>
+                                <SidebarMenuButton asChild tooltip={item.title}>
                                     <Link to={item.url}>
                                         <item.icon />
-                                        <span>{item.title}</span>
+                                        <span className={menuItemLabelClassName}>{item.title}</span>
                                     </Link>
                                 </SidebarMenuButton>
                             )}

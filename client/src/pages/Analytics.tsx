@@ -1,4 +1,5 @@
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
 import { BarChart, Bar, LineChart, Line, XAxis, YAxis, CartesianGrid } from "recharts";
 import { TrendingUp, TrendingDown, Activity, Eye, Bell, Clock } from "lucide-react";
@@ -35,12 +36,17 @@ const chartConfig = {
 
 export default function Analytics() {
     return (
-        <div className="h-full flex flex-col p-4 md:p-6 max-w-6xl mx-auto w-full space-y-6">
-            <div>
-                <h2 className="text-3xl font-bold tracking-tight">Analytics</h2>
-                <p className="text-muted-foreground mt-1">
-                    Monitor trends and insights across your watches.
-                </p>
+        <div className="app-page max-w-6xl">
+            <div className="flex items-center justify-between gap-4">
+                <div>
+                    <h2 className="text-2xl font-semibold tracking-tight">Analytics</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        Trends and response patterns across your monitoring stack.
+                    </p>
+                </div>
+                <Badge variant="outline" className="border-primary/25 bg-primary/10 px-3 py-1 text-primary">
+                    110 changes this month
+                </Badge>
             </div>
 
             {/* Stats Cards */}

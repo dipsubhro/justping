@@ -9,8 +9,11 @@ import { authClient } from "@/lib/auth-client"
 
 export function LoginForm({
   className,
+  onSignupClick,
   ...props
-}: React.ComponentPropsWithoutRef<"div">) {
+}: React.ComponentPropsWithoutRef<"div"> & {
+  onSignupClick?: () => void
+}) {
   const [email, setEmail] = useState("")
   const [password, setPassword] = useState("")
   const [loading, setLoading] = useState(false)
@@ -38,7 +41,7 @@ export function LoginForm({
   }
 
   return (
-    <div className={cn("grid gap-6", className)} {...props}>
+    <div className={cn("grid gap-5", className)} {...props}>
       <form onSubmit={handleLogin}>
         <div className="grid gap-4">
           <div className="grid gap-2">
@@ -47,17 +50,18 @@ export function LoginForm({
               id="email"
               type="email"
               placeholder="m@example.com"
+              className="h-10"
               required
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
           <div className="grid gap-2">
-            <div className="flex items-center">
+            <div className="flex items-center gap-3">
               <Label htmlFor="password">Password</Label>
               <a
                 href="#"
-                className="ml-auto inline-block text-sm underline-offset-4 hover:underline"
+                className="ml-auto inline-block text-xs text-muted-foreground underline-offset-4 hover:text-foreground hover:underline"
               >
                 Forgot your password?
               </a>
@@ -65,6 +69,7 @@ export function LoginForm({
             <Input 
               id="password" 
               type="password" 
+              className="h-10"
               required 
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -75,16 +80,16 @@ export function LoginForm({
               {error}
             </div>
           )}
-          <Button type="submit" className="w-full" disabled={loading}>
+          <Button type="submit" className="h-10 w-full" disabled={loading}>
             {loading ? "Logging in..." : "Login"}
           </Button>
           
-          <div className="relative">
+          <div className="relative py-1">
             <div className="absolute inset-0 flex items-center">
               <span className="w-full border-t" />
             </div>
             <div className="relative flex justify-center text-xs uppercase">
-              <span className="bg-background px-2 text-muted-foreground">
+              <span className="bg-card px-2 text-muted-foreground">
                 Or continue with
               </span>
             </div>
@@ -92,7 +97,7 @@ export function LoginForm({
 
           <Button 
             variant="outline" 
-            className="w-full" 
+            className="h-10 w-full" 
             type="button"
             onClick={async () => {
               await authClient.signIn.social({
@@ -107,11 +112,21 @@ export function LoginForm({
             Login with Google
           </Button>
         </div>
-        <div className="mt-4 text-center text-sm">
+        <div className="mt-5 text-center text-sm">
           Don&apos;t have an account?{" "}
-          <Link to="/signup" className="underline underline-offset-4 text-primary hover:underline">
-            Sign up
-          </Link>
+          {onSignupClick ? (
+            <button
+              type="button"
+              onClick={onSignupClick}
+              className="text-primary underline underline-offset-4 hover:underline"
+            >
+              Sign up
+            </button>
+          ) : (
+            <Link to="/signup" className="underline underline-offset-4 text-primary hover:underline">
+              Sign up
+            </Link>
+          )}
         </div>
       </form>
     </div>

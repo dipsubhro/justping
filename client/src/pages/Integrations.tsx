@@ -96,12 +96,17 @@ export default function Integrations() {
     ] as const;
 
     return (
-        <div className="h-full flex flex-col p-4 md:p-6 max-w-5xl mx-auto w-full space-y-6">
-            <div>
-                <h2 className="text-3xl font-bold tracking-tight">Integrations</h2>
-                <p className="text-muted-foreground mt-1">
-                    Connect JustPing with your favorite tools.
-                </p>
+        <div className="app-page max-w-5xl">
+            <div className="flex items-center justify-between gap-4">
+                <div>
+                    <h2 className="text-2xl font-semibold tracking-tight">Integrations</h2>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                        Connect JustPing with the tools your team already uses.
+                    </p>
+                </div>
+                <Badge variant="outline" className="border-primary/25 bg-primary/10 px-3 py-1 text-primary">
+                    {Object.values(connectedStates).filter(Boolean).length} connected
+                </Badge>
             </div>
 
             {categories.map(category => (
