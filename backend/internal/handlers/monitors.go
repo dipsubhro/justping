@@ -6,6 +6,7 @@ import (
 	"justping/backend/internal/auth"
 	"justping/backend/internal/database"
 	"justping/backend/internal/models"
+	"justping/backend/internal/netguard"
 	"justping/backend/internal/renderer"
 	"justping/backend/internal/shots"
 	"log"
@@ -173,6 +174,11 @@ func CreateMonitor(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	if err := netguard.ValidateURL(req.URL); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
+		return
+	}
+
 	// Check if user already has a monitor for this URL
 	collection := database.GetMonitorsCollection()
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
@@ -331,6 +337,10 @@ func updateMonitor(w http.ResponseWriter, r *http.Request, monitorID primitive.O
 		update["$set"].(bson.M)["targetType"] = updateReq.TargetType
 	}
 	if updateReq.URL != "" {
+		if err := netguard.ValidateURL(updateReq.URL); err != nil {
+			http.Error(w, err.Error(), http.StatusBadRequest)
+			return
+		}
 		update["$set"].(bson.M)["url"] = updateReq.URL
 	}
 	if updateReq.Selector != "" {

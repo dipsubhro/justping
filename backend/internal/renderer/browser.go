@@ -5,6 +5,8 @@ import (
 	"log"
 	"os"
 
+	"justping/backend/internal/netguard"
+
 	"github.com/go-rod/rod"
 	"github.com/go-rod/rod/lib/launcher"
 )
@@ -27,6 +29,10 @@ var ErrNoBrowser = errors.New("headless browser not available")
 // download — which has no working source on linux/arm64, because its platform
 // table has no linux_arm64 entry and the Playwright arm64 mirror now 400s.
 //
+// Launched browsers send all traffic through the netguard proxy, so pages cannot
+// reach internal services. A CHROME_CDP_URL browser is launched elsewhere and
+// does NOT get this protection; isolate its network instead.
+//
 // Returns an error rather than panicking: the renderer only powers the element
 // picker, so the API and the monitor scheduler must still run without it.
 func InitBrowser() error {
@@ -40,7 +46,16 @@ func InitBrowser() error {
 		return nil
 	}
 
+	proxyAddr, err := netguard.StartProxy()
+	if err != nil {
+		return err
+	}
+
 	l := launcher.New().
+		Set("proxy-server", "http://"+proxyAddr).
+		// Chromium skips the proxy for loopback unless told otherwise.
+		Set("proxy-bypass-list", "<-loopback>").
+		Set("force-webrtc-ip-handling-policy", "disable_non_proxied_udp").
 		Headless(true).
 		Set("no-sandbox", "").
 		Set("disable-setuid-sandbox", "").

@@ -15,18 +15,34 @@ services:
       retries: 5
       start_period: 10s
 
-  # Auth Service (Node/Express) - Publicly exposed on port 8787
+  # Public entrypoint: static frontend plus a proxy to both APIs. Bound to
+  # loopback because cloudflared on the host is what faces the internet.
+  web:
+    build:
+      context: ./client
+      dockerfile: Dockerfile
+      args:
+        PUBLIC_URL: ${BASE_URL:?set BASE_URL in .env}
+    container_name: justping-web
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8081}:80"
+    networks:
+      - justping-network
+    depends_on:
+      - auth
+      - backend
+
+  # Auth Service (Node/Express) - Internal only, reached through web
   auth:
     build:
       context: ./auth
       dockerfile: Dockerfile
     container_name: justping-auth
     restart: unless-stopped
-    ports:
-      - "8787:8787"
     environment:
       - MONGODB_URI=mongodb://mongodb:27017/justping
-      - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET}
+      - BETTER_AUTH_SECRET=${BETTER_AUTH_SECRET:?set BETTER_AUTH_SECRET in .env}
       - PORT=8787
       - BASE_URL=${BASE_URL}
       - TRUSTED_ORIGINS=${TRUSTED_ORIGINS}
@@ -38,7 +54,7 @@ services:
       mongodb:
         condition: service_healthy
 
-  # Backend API (Go) - Publicly exposed on port 3002
+  # Backend API (Go) - Internal only, reached through web
   #
   # Also runs the visual-diff scheduler, which drives a headless Chromium
   # bundled in the image. Screenshots live on a named volume so they survive
@@ -49,14 +65,13 @@ services:
       dockerfile: Dockerfile
     container_name: justping-backend
     restart: unless-stopped
-    ports:
-      - "3002:3002"
+    init: true # reap Chromium child processes
     environment:
       - MONGODB_URI=mongodb://mongodb:27017
       - AUTH_SERVICE_URL=http://auth:8787
       - SCREENSHOT_DIR=/app/data/screenshots
       - CHROME_BIN=/usr/bin/chromium
-      - ALLOWED_ORIGIN=${ALLOWED_ORIGIN}
+      - ALLOWED_ORIGIN=${ALLOWED_ORIGIN:-${BASE_URL}}
       - JUSTPING_WORKERS=${JUSTPING_WORKERS:-3}
     volumes:
       - screenshots_data:/app/data/screenshots

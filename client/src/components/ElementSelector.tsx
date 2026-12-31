@@ -156,7 +156,7 @@ export default function ElementSelector() {
 
     try {
       const apiUrl = `${import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'}/api/render?url=${encodeURIComponent(targetUrl)}`;
-      const response = await fetch(apiUrl);
+      const response = await fetch(apiUrl, { credentials: 'include' });
       console.log(`Response from backend: ${response.status} ${response.statusText}`);
 
       if (!response.ok) {
@@ -272,7 +272,11 @@ export default function ElementSelector() {
         const doc = iframe.contentDocument;
         if (doc) {
           doc.open();
-          doc.write(proxyContent);
+          // The preview shares our origin, so forbid any script the server-side
+          // sanitiser missed. Written first so it applies to everything after it.
+          doc.write(
+            `<!doctype html><meta http-equiv="Content-Security-Policy" content="script-src 'none'; object-src 'none'; form-action 'none'">${proxyContent}`
+          );
           doc.close();
           setIsLoading(false);
           setLoadingStatus('');

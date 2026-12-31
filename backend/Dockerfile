@@ -43,7 +43,11 @@ ENV SCREENSHOT_DIR=/app/data/screenshots
 # Copy binary from builder
 COPY --from=builder /app/main .
 
-RUN mkdir -p /app/data/screenshots
+# Chromium runs with --no-sandbox, so never run it as root.
+RUN useradd --create-home app \
+    && mkdir -p /app/data/screenshots \
+    && chown -R app:app /app/data
+USER app
 
 # Expose port
 EXPOSE 3002

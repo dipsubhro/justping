@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"time"
 
+	"justping/backend/internal/netguard"
+
 	"github.com/go-rod/rod/lib/proto"
 )
 
@@ -36,6 +38,10 @@ func CaptureElement(opts CaptureOptions) ([]byte, error) {
 	browser := GetBrowser()
 	if browser == nil {
 		return nil, ErrNoBrowser
+	}
+
+	if err := netguard.ValidateURL(opts.URL); err != nil {
+		return nil, err
 	}
 
 	width, height := opts.Width, opts.Height

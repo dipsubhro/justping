@@ -27,7 +27,6 @@ app.get('/health', (req, res) => {
 
 app.use((req, res, next) => {
     console.log(`[${new Date().toISOString()}] ${req.method} ${req.url} from ${req.headers.origin}`);
-    console.log('Headers:', JSON.stringify(req.headers));
     next();
 });
 
