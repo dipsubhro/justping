@@ -27,7 +27,6 @@ lerna-debug.log*
 
 # Backend
 backend/server
-backend/README.md
 
 # Client
 client/dist

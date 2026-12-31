@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"time"
 
+	"justping/backend/internal/netguard"
+
 	"github.com/go-rod/rod/lib/proto"
 )
 
@@ -29,6 +31,10 @@ func RenderPage(targetURL string) (string, error) {
 	browser := GetBrowser()
 	if browser == nil {
 		return "", fmt.Errorf("browser not initialised")
+	}
+
+	if err := netguard.ValidateURL(targetURL); err != nil {
+		return "", err
 	}
 
 	ctx, cancel := context.WithTimeout(context.Background(), renderTimeout)

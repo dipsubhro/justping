@@ -1,16 +1,18 @@
 package handlers
 
 import (
+	"justping/backend/internal/auth"
+	"justping/backend/internal/netguard"
 	"justping/backend/internal/renderer"
 	"log"
 	"net/http"
-	"strings"
+	"os"
 )
 
 // HandleRender serves GET /api/render?url=<encoded-url>
 // It renders the target URL in a headless browser and returns sanitized HTML.
 func HandleRender(w http.ResponseWriter, r *http.Request) {
-	setCORSHeaders(w)
+	enableCORS(w)
 
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusOK)
@@ -22,13 +24,22 @@ func HandleRender(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	authServiceURL := os.Getenv("AUTH_SERVICE_URL")
+	if authServiceURL == "" {
+		authServiceURL = "http://localhost:8787"
+	}
+	if _, err := auth.VerifySession(r, authServiceURL); err != nil {
+		http.Error(w, "Unauthorized", http.StatusUnauthorized)
+		return
+	}
+
 	targetURL := r.URL.Query().Get("url")
 	if targetURL == "" {
 		http.Error(w, "missing required query param: url", http.StatusBadRequest)
 		return
 	}
-	if !strings.HasPrefix(targetURL, "http://") && !strings.HasPrefix(targetURL, "https://") {
-		http.Error(w, "url must start with http:// or https://", http.StatusBadRequest)
+	if err := netguard.ValidateURL(targetURL); err != nil {
+		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
@@ -41,14 +52,11 @@ func HandleRender(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	// Third-party HTML served from our own origin: sandbox it so opening this URL
+	// directly cannot run script against the user's session.
+	w.Header().Set("Content-Security-Policy", "sandbox; script-src 'none'")
+	w.Header().Set("X-Content-Type-Options", "nosniff")
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	w.WriteHeader(http.StatusOK)
 	_, _ = w.Write([]byte(html))
-}
-
-// setCORSHeaders sets permissive CORS headers for the response.
-func setCORSHeaders(w http.ResponseWriter) {
-	w.Header().Set("Access-Control-Allow-Origin", "*")
-	w.Header().Set("Access-Control-Allow-Methods", "GET, OPTIONS")
-	w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
 }
