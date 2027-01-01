@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button"
 // from the same storage key before first paint.
 function toggleTheme() {
   const dark = document.documentElement.classList.toggle("dark")
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#000000" : "#ffffff")
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#000000" : "#e6fae9")
   try {
     localStorage.setItem("justping-theme", dark ? "dark" : "light")
   } catch {

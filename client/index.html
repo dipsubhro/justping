@@ -16,7 +16,7 @@
     (function () {
       var theme = "dark"
       try { theme = localStorage.getItem("justping-theme") || theme } catch (e) {}
-      if (theme !== "dark") document.querySelector('meta[name="theme-color"]').content = "#ffffff"
+      if (theme !== "dark") document.querySelector('meta[name="theme-color"]').content = "#e6fae9"
       document.documentElement.classList.toggle("dark", theme === "dark")
     })()
   </script>

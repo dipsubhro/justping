@@ -29,14 +29,6 @@ function getInitials(name: string): string {
     return name.slice(0, 2).toUpperCase()
 }
 
-// Helper to generate a gradient based on name
-function getGradientFromName(name: string): string {
-    const hash = name.split("").reduce((acc, char) => acc + char.charCodeAt(0), 0)
-    const hue1 = hash % 360
-    const hue2 = (hash * 7) % 360
-    return `linear-gradient(135deg, hsl(${hue1}, 70%, 50%), hsl(${hue2}, 70%, 40%))`
-}
-
 export function ProfileButton() {
     // Use the reactive session hook instead of manual fetching
     const { data: session, isPending } = authClient.useSession()
@@ -64,10 +56,7 @@ export function ProfileButton() {
         
         if (user?.name) {
             return (
-                <div
-                    className="w-full h-full flex items-center justify-center text-white font-semibold text-sm"
-                    style={{ background: getGradientFromName(user.name) }}
-                >
+                <div className="flex h-full w-full items-center justify-center bg-primary text-sm font-extrabold text-primary-foreground">
                     {getInitials(user.name)}
                 </div>
             )
@@ -83,7 +72,7 @@ export function ProfileButton() {
 
     if (isPending) {
         return (
-            <div className="h-9 w-9 rounded-full bg-muted animate-pulse" />
+            <div className="h-9 w-9 border bg-muted animate-pulse" />
         )
     }
 
@@ -93,11 +82,10 @@ export function ProfileButton() {
             <>
                 <button
                     onClick={() => setSignInOpen(true)}
-                    className="group relative h-9 w-9 rounded-full overflow-hidden border-2 border-border hover:border-primary/60 transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-primary/20 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background"
+                    className="h-9 w-9 overflow-hidden border shadow-sm transition-[transform,box-shadow] duration-100 hover:translate-x-px hover:translate-y-px hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                     aria-label="Sign In"
                 >
                     {renderAvatar()}
-                    <div className="absolute inset-0 bg-primary/0 group-hover:bg-primary/10 transition-colors duration-300" />
                 </button>
 
                 <AuthModal open={signInOpen} onOpenChange={setSignInOpen} />
@@ -110,19 +98,18 @@ export function ProfileButton() {
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <button
-                    className="group relative h-9 w-9 rounded-full overflow-hidden border-2 border-border hover:border-primary/60 transition-all duration-300 hover:scale-105 hover:shadow-lg hover:shadow-primary/20 focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 focus:ring-offset-background"
+                    className="h-9 w-9 overflow-hidden border shadow-sm transition-[transform,box-shadow] duration-100 hover:translate-x-px hover:translate-y-px hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                     aria-label="User Menu"
                 >
                     {renderAvatar()}
-                    <div className="absolute inset-0 bg-primary/0 group-hover:bg-primary/10 transition-colors duration-300" />
                 </button>
             </DropdownMenuTrigger>
             
             <DropdownMenuContent align="end" className="w-72 p-0">
                 {/* User info header */}
-                <div className="p-4 border-b border-border bg-gradient-to-br from-muted/50 to-muted/30">
+                <div className="p-4 border-b border-border bg-secondary">
                     <div className="flex items-center gap-3">
-                        <div className="h-12 w-12 rounded-full overflow-hidden border-2 border-border shadow-md">
+                        <div className="h-12 w-12 overflow-hidden border">
                             {renderAvatar()}
                         </div>
                         <div className="flex-1 min-w-0">

@@ -62,7 +62,7 @@ export default function DashboardHome() {
                             {[1, 2, 3, 4, 5].map((i) => (
                                 <div key={i} className="flex items-center justify-between border-b pb-2 last:border-0 last:pb-0">
                                     <div className="flex items-center gap-4">
-                                        <div className={`h-2 w-2 rounded-full ${i === 1 ? 'bg-destructive' : 'bg-success'}`} />
+                                        <div className={`h-3 w-3 rounded-full border ${i === 1 ? 'bg-destructive' : 'bg-primary'}`} />
                                         <div>
                                             <p className="text-sm font-medium leading-none">api.justping.com</p>
                                             <p className="text-xs text-muted-foreground">Latency: {20 + i * 5}ms</p>
@@ -99,15 +99,15 @@ export default function DashboardHome() {
                         <div className="space-y-2">
                             <div className="flex items-center justify-between">
                                 <span className="text-sm">North America</span>
-                                <Badge variant="outline" className="border-success/40 text-success">Operational</Badge>
+                                <Badge>Operational</Badge>
                             </div>
                             <div className="flex items-center justify-between">
                                 <span className="text-sm">Europe</span>
-                                <Badge variant="outline" className="border-success/40 text-success">Operational</Badge>
+                                <Badge>Operational</Badge>
                             </div>
                             <div className="flex items-center justify-between">
                                 <span className="text-sm">Asia Pacific</span>
-                                <Badge variant="outline" className="border-primary/40 text-primary">Degraded</Badge>
+                                <Badge variant="changed">Degraded</Badge>
                             </div>
                         </div>
                     </CardContent>

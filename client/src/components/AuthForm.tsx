@@ -93,13 +93,13 @@ export function AuthForm({ view, onViewChange }: AuthFormProps) {
 
   return (
     <div>
-      <h2 className="text-center text-2xl font-bold tracking-tight">{text.title}</h2>
+      <h2 className="text-center text-3xl font-extrabold tracking-tight">{text.title}</h2>
       <p className="mt-1.5 text-center text-sm text-muted-foreground">{text.description}</p>
 
       <Button
         type="button"
         variant="outline"
-        className="mt-7 h-11 w-full rounded-lg"
+        className="mt-7 h-11 w-full"
         onClick={handleGoogle}
         disabled={pending !== null}
       >
@@ -117,9 +117,9 @@ export function AuthForm({ view, onViewChange }: AuthFormProps) {
       </Button>
 
       <div className="my-6 flex items-center gap-3 text-xs text-muted-foreground">
-        <span className="h-px flex-1 bg-border" />
+        <span className="h-0.5 flex-1 bg-border" />
         or use your email
-        <span className="h-px flex-1 bg-border" />
+        <span className="h-0.5 flex-1 bg-border" />
       </div>
 
       <form onSubmit={handleSubmit} className="grid gap-4">
@@ -128,7 +128,7 @@ export function AuthForm({ view, onViewChange }: AuthFormProps) {
             <Label htmlFor="auth-name">Name</Label>
             <Input
               id="auth-name"
-              className="h-11 rounded-lg"
+              className="h-11"
               autoComplete="name"
               required
               value={name}
@@ -142,7 +142,7 @@ export function AuthForm({ view, onViewChange }: AuthFormProps) {
           <Input
             id="auth-email"
             type="email"
-            className="h-11 rounded-lg"
+            className="h-11"
             autoComplete="email"
             placeholder="you@example.com"
             required
@@ -157,7 +157,7 @@ export function AuthForm({ view, onViewChange }: AuthFormProps) {
             <Input
               id="auth-password"
               type={showPassword ? "text" : "password"}
-              className="h-11 rounded-lg pr-11"
+              className="h-11 pr-11"
               autoComplete={isSignup ? "new-password" : "current-password"}
               minLength={isSignup ? MIN_PASSWORD : undefined}
               aria-describedby={isSignup ? "auth-password-hint" : undefined}
@@ -185,13 +185,13 @@ export function AuthForm({ view, onViewChange }: AuthFormProps) {
         {error && (
           <p
             role="alert"
-            className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            className="border bg-destructive px-3 py-2 text-sm font-medium text-destructive-foreground"
           >
             {error}
           </p>
         )}
 
-        <Button type="submit" className="mt-1 h-11 w-full rounded-lg font-semibold" disabled={pending !== null}>
+        <Button type="submit" className="mt-1 h-11 w-full font-semibold" disabled={pending !== null}>
           {pending === "email" && <Loader2 className="animate-spin" />}
           {pending === "email" ? text.pending : text.submit}
         </Button>
@@ -202,7 +202,7 @@ export function AuthForm({ view, onViewChange }: AuthFormProps) {
         <button
           type="button"
           onClick={switchView}
-          className="font-medium text-primary underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+          className="font-bold text-primary underline decoration-2 underline-offset-4 hover:bg-accent focus-visible:bg-accent focus-visible:outline-none"
         >
           {text.switchAction}
         </button>

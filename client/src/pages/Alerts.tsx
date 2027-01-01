@@ -34,7 +34,7 @@ function AlertShots({ alert }: { alert: Alert }) {
                         href={pane.src}
                         target="_blank"
                         rel="noreferrer"
-                        className="block overflow-hidden rounded-lg border bg-background hover:border-input"
+                        className="block overflow-hidden rounded-lg border bg-background transition-shadow hover:shadow"
                     >
                         <img
                             src={pane.src}
@@ -136,7 +136,7 @@ export default function Alerts() {
                 title="Alerts"
                 description="Every change JustPing has caught for you."
             >
-                <Badge variant="outline" className={unread > 0 ? "border-changed/40 bg-changed/10 text-changed" : "text-muted-foreground"}>
+                <Badge variant={unread > 0 ? "changed" : "outline"}>
                     {unread} new
                 </Badge>
                 <Badge variant="outline" className="text-muted-foreground">
@@ -146,7 +146,7 @@ export default function Alerts() {
 
             {alerts.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center">
-                    <div className="rounded-full bg-muted p-4">
+                    <div className="border bg-card p-4 shadow-md">
                         <Bell className="h-8 w-8 text-muted-foreground" />
                     </div>
                     <div>
@@ -162,9 +162,7 @@ export default function Alerts() {
                         {alerts.map((alert) => (
                             <Card
                                 key={alert._id}
-                                className={`p-4 flex flex-col gap-4  ${
-                                    alert.checked ? '' : 'border-changed/50'
-                                }`}
+                                className="flex flex-col gap-4 p-4"
                             >
                                 <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
                                     <div className="shrink-0 mt-1 sm:mt-0">
@@ -178,7 +176,7 @@ export default function Alerts() {
                                         <div className="flex items-center gap-2">
                                             <h3 className="font-semibold text-base">{getAlertTitle(alert)}</h3>
                                             {!alert.checked && (
-                                                <Badge className="border-changed/30 bg-changed/15 text-changed">
+                                                <Badge variant="changed">
                                                     New
                                                 </Badge>
                                             )}
@@ -197,7 +195,7 @@ export default function Alerts() {
                                             )}
                                             {alert.selector && (
                                                 <>
-                                                    <code className="rounded bg-secondary px-1.5 py-0.5 font-mono text-[0.7rem] text-foreground/75">
+                                                    <code className="border bg-secondary px-1.5 py-0.5 font-mono text-[0.7rem] text-foreground/75">
                                                         {alert.selector}
                                                     </code>
                                                     <span aria-hidden="true" className="hidden sm:inline">•</span>

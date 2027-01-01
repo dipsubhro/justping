@@ -8,10 +8,10 @@ type PinFrameProps = {
 }
 
 const corners = [
-  "-left-[12px] -top-[12px]",
-  "-right-[12px] -top-[12px]",
-  "-bottom-[12px] -left-[12px]",
-  "-bottom-[12px] -right-[12px]",
+  "-left-[14px] -top-[14px]",
+  "-right-[14px] -top-[14px]",
+  "-bottom-[14px] -left-[14px]",
+  "-bottom-[14px] -right-[14px]",
 ]
 
 /** Wraps content in the selection outline used by the element picker. */
@@ -25,7 +25,7 @@ export function PinFrame({ label, className, children }: PinFrameProps) {
       {label && (
         <span
           aria-hidden="true"
-          className="absolute -top-[30px] left-1 whitespace-nowrap bg-primary px-1.5 py-0.5 font-mono text-[11px] font-medium leading-4 text-primary-foreground"
+          className="absolute -top-[36px] left-2 whitespace-nowrap border bg-primary px-1.5 py-0.5 font-mono text-[11px] font-medium leading-4 text-primary-foreground"
         >
           {label}
         </span>

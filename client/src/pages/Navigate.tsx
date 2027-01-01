@@ -25,11 +25,11 @@ export default function Navigate() {
         <SidebarProvider className="h-screen w-screen overflow-hidden">
             <AppSidebar />
             <SidebarInset className="flex flex-col flex-1 h-full overflow-hidden">
-                <header className="flex h-16 shrink-0 items-center gap-2 border-b px-4">
+                <header className="flex h-16 shrink-0 items-center gap-2 border-b bg-sidebar px-4">
                     <SidebarTrigger className="-ml-1" />
-                    <div className="h-4 w-px bg-border mx-2" />
+                    <div className="h-5 w-0.5 bg-border mx-2" />
                     <nav className="flex items-center gap-2 text-sm flex-1">
-                        <span className="font-medium text-foreground">{titles[location.pathname]}</span>
+                        <span className="font-bold text-foreground">{titles[location.pathname]}</span>
                     </nav>
                     <ThemeToggle />
                     <ProfileButton />

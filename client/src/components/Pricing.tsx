@@ -97,11 +97,11 @@ const Pricing = ({ className }: PricingProps) => {
             <Label htmlFor="billing-toggle" className={cn(isAnnual && "font-bold")}>Annually (Save up to 20%)</Label>
           </div>
         </div>
-        <div className="grid grid-cols-1 gap-4 pt-8 md:grid-cols-3 lg:gap-6">
+        <div className="grid grid-cols-1 gap-4 pt-8 md:grid-cols-3 md:gap-6">
           {pricingTiers.map((tier) => (
             <Card 
               key={tier.title} 
-              className={cn("flex flex-col justify-between", tier.popular ? "border-primary" : "")}
+              className={cn("flex flex-col justify-between", tier.popular && "shadow-xl")}
             >
               <div>
                 <CardHeader>
@@ -115,7 +115,7 @@ const Pricing = ({ className }: PricingProps) => {
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-4xl font-bold">
+                    <span className="text-4xl font-extrabold">
                         {isAnnual ? tier.priceAnnually : tier.priceMonthly}
                     </span>
                     <span className="text-muted-foreground font-medium">/month</span>
@@ -124,12 +124,12 @@ const Pricing = ({ className }: PricingProps) => {
                     {tier.features.map((feature, i) => (
                       <li key={i} className="flex items-center gap-3">
                         {feature.included ? (
-                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                            <Check className="h-4 w-4 text-primary" />
+                          <div className="flex h-6 w-6 shrink-0 items-center justify-center border bg-primary">
+                            <Check className="h-4 w-4 text-primary-foreground" />
                           </div>
                         ) : (
-                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted">
-                            <X className="h-4 w-4 text-muted-foreground/50" />
+                          <div className="flex h-6 w-6 shrink-0 items-center justify-center border bg-muted">
+                            <X className="h-4 w-4 text-muted-foreground" />
                           </div>
                         )}
                         <span className={cn("text-sm", !feature.included && "text-muted-foreground ")}>

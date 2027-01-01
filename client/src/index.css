@@ -3,33 +3,42 @@
 @tailwind utilities;
 
 /*
- * Palette: green for actions, coral reserved for "something changed". Light is
- * the base; the `dark` class on <html> switches to pitch black. Components use
- * these tokens, never raw colours, so both themes are defined entirely here.
+ * Neobrutalist: flat colour, thick outlines (--border), hard offset shadows
+ * (--shadow) and square corners. Green is for actions, coral is reserved for
+ * "something changed". Light is the base; the `dark` class on <html> switches
+ * to pitch black. Components use these tokens, never raw colours.
+ *
+ * --primary and --changed are bright fills. Their -ink versions are the same
+ * hues made readable as text; `text-primary` and `text-changed` use those.
  */
 @layer base {
   :root {
     color-scheme: light;
 
-    --background: oklch(1 0 0);
-    --foreground: oklch(0.19 0.012 170);
+    --background: oklch(0.965 0.03 150);
+    --foreground: oklch(0.17 0.015 160);
     --card: oklch(1 0 0);
     --card-foreground: var(--foreground);
     --popover: oklch(1 0 0);
     --popover-foreground: var(--foreground);
-    --primary: oklch(0.5 0.145 149);
-    --primary-foreground: oklch(1 0 0);
-    --secondary: oklch(0.955 0.008 165);
+    --primary: oklch(0.78 0.2 148.3);
+    --primary-foreground: oklch(0.17 0.015 160);
+    --secondary: oklch(0.92 0.045 152);
     --secondary-foreground: var(--foreground);
-    --muted: oklch(0.965 0.006 165);
-    --muted-foreground: oklch(0.47 0.016 170);
-    --accent: oklch(0.945 0.012 160);
+    --muted: oklch(0.945 0.02 155);
+    --muted-foreground: oklch(0.42 0.02 165);
+    --accent: oklch(0.9 0.09 150);
     --accent-foreground: var(--foreground);
-    --border: oklch(0.9 0.008 165);
-    --input: oklch(0.82 0.012 165);
-    --ring: var(--primary);
+    --border: var(--foreground);
+    --input: var(--foreground);
+    --ring: var(--foreground);
 
-    --changed: oklch(0.52 0.175 33);
+    --primary-ink: oklch(0.46 0.135 149);
+    --shadow: var(--foreground);
+
+    --changed-ink: oklch(0.5 0.175 33);
+    --changed-foreground: oklch(0.17 0.015 160);
+    --changed: oklch(0.75 0.16 35);
     --success: oklch(0.5 0.125 155);
     --destructive: oklch(0.54 0.21 26);
     --destructive-foreground: oklch(1 0 0);
@@ -40,16 +49,16 @@
     --chart-4: oklch(0.68 0.15 75);
     --chart-5: oklch(0.55 0.17 293);
 
-    --sidebar-background: oklch(0.978 0.005 165);
-    --sidebar-foreground: var(--muted-foreground);
+    --sidebar-background: oklch(1 0 0);
+    --sidebar-foreground: var(--foreground);
     --sidebar-primary: var(--primary);
     --sidebar-primary-foreground: var(--primary-foreground);
-    --sidebar-accent: oklch(0.935 0.014 160);
+    --sidebar-accent: var(--accent);
     --sidebar-accent-foreground: var(--foreground);
     --sidebar-border: var(--border);
     --sidebar-ring: var(--ring);
 
-    --radius: 0.625rem;
+    --radius: 0px;
   }
 
   .dark {
@@ -64,10 +73,13 @@
     --secondary: oklch(0.22 0.01 173);
     --muted: oklch(0.2 0.009 173);
     --muted-foreground: oklch(0.72 0.014 173);
-    --accent: oklch(0.25 0.013 171);
-    --border: oklch(0.265 0.012 175);
-    --input: oklch(0.34 0.014 175);
+    --accent: oklch(0.3 0.055 152);
 
+    --primary-ink: var(--primary);
+    /* Black shadows vanish on black, so they turn deep green. */
+    --shadow: oklch(0.46 0.125 150);
+
+    --changed-ink: var(--changed);
     --changed: oklch(0.735 0.155 32);
     --success: oklch(0.8 0.182 151.7);
     --destructive: oklch(0.68 0.2 24.7);
@@ -78,12 +90,12 @@
     --chart-5: oklch(0.709 0.159 293.5);
 
     --sidebar-background: oklch(0 0 0);
-    --sidebar-accent: oklch(0.2 0.012 171);
+    --sidebar-accent: var(--accent);
   }
 
   * {
     @apply border-border;
-    scrollbar-color: var(--input) transparent;
+    scrollbar-color: var(--muted-foreground) transparent;
     scrollbar-width: thin;
   }
 
@@ -108,30 +120,29 @@
     @apply h-full min-h-full;
   }
 
-  /* Sign-in backdrop: a faint green light from the top edge. */
+  /* Sign-in backdrop: graph paper. */
   .auth-backdrop {
-    background: radial-gradient(
-        60rem 26rem at 50% -8rem,
-        color-mix(in oklab, var(--primary) 16%, transparent),
-        transparent 70%
-      )
+    background:
+      linear-gradient(color-mix(in oklab, var(--foreground) 10%, transparent) 2px, transparent 2px),
+      linear-gradient(90deg, color-mix(in oklab, var(--foreground) 10%, transparent) 2px, transparent 2px),
       var(--background);
+    background-size: 40px 40px;
   }
 
   /* The outline JustPing draws around a pinned element, reused as the brand
      device: see PinFrame. */
   .pin-frame {
     position: relative;
-    outline: 1.5px solid var(--primary);
+    outline: 3px solid var(--primary);
     outline-offset: 7px;
   }
 
   .pin-frame-handle {
     position: absolute;
-    width: 9px;
-    height: 9px;
-    border: 1.5px solid var(--primary);
-    background: var(--background);
+    width: 12px;
+    height: 12px;
+    border: 2px solid var(--border);
+    background: var(--primary);
   }
 }
 

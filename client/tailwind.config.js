@@ -17,9 +17,32 @@ export default {
 				mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace']
 			},
 			borderRadius: {
+				DEFAULT: 'var(--radius)',
+				sm: 'var(--radius)',
+				md: 'var(--radius)',
 				lg: 'var(--radius)',
-				md: 'calc(var(--radius) - 2px)',
-				sm: 'calc(var(--radius) - 4px)'
+				xl: 'var(--radius)',
+				'2xl': 'var(--radius)'
+			},
+			borderWidth: {
+				DEFAULT: '2px'
+			},
+			boxShadow: {
+				sm: '2px 2px 0 0 var(--shadow)',
+				DEFAULT: '3px 3px 0 0 var(--shadow)',
+				md: '4px 4px 0 0 var(--shadow)',
+				lg: '6px 6px 0 0 var(--shadow)',
+				xl: '8px 8px 0 0 var(--shadow)'
+			},
+			textColor: {
+				primary: {
+					DEFAULT: token('--primary-ink'),
+					foreground: token('--primary-foreground')
+				},
+				changed: {
+					DEFAULT: token('--changed-ink'),
+					foreground: token('--changed-foreground')
+				}
 			},
 			colors: {
 				background: token('--background'),

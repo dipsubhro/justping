@@ -102,7 +102,7 @@ export default function Integrations() {
                 title="Integrations"
                 description="Connect JustPing with the tools you already use."
             >
-                <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">
+                <Badge>
                     {Object.values(connectedStates).filter(Boolean).length} connected
                 </Badge>
             </PageHeader>

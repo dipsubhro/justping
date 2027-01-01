@@ -33,11 +33,11 @@ function Summary({ monitors, alerts }: { monitors: Monitor[]; alerts: Alert[] })
   ]
 
   return (
-    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border md:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-0.5 rounded-xl border bg-border shadow-md md:grid-cols-4">
       {stats.map((stat) => (
         <div key={stat.label} className="bg-card p-4">
-          <dt className="text-xs text-muted-foreground">{stat.label}</dt>
-          <dd className={`mt-1 text-xl font-bold ${stat.className ?? ""}`}>{stat.value}</dd>
+          <dt className="text-xs font-medium text-muted-foreground">{stat.label}</dt>
+          <dd className={`mt-1 text-2xl font-extrabold ${stat.className ?? ""}`}>{stat.value}</dd>
         </div>
       ))}
     </dl>
@@ -50,17 +50,17 @@ function RecentChanges({ alerts }: { alerts: Alert[] }) {
   return (
     <section>
       <div className="flex items-center justify-between">
-        <h2 className="text-lg font-semibold">Recent changes</h2>
+        <h2 className="text-xl font-extrabold">Recent changes</h2>
         <Button variant="ghost" size="sm" asChild>
           <Link to="/navigate/alerts">See all</Link>
         </Button>
       </div>
-      <ul className="mt-2 divide-y rounded-xl border bg-card [&>li:first-child>a]:rounded-t-xl [&>li:last-child>a]:rounded-b-xl">
+      <ul className="mt-2 divide-y border bg-card shadow-md">
         {alerts.slice(0, 3).map((alert) => (
           <li key={alert._id}>
-            <Link to="/navigate/alerts" className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-accent/50">
+            <Link to="/navigate/alerts" className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-accent">
               <span
-                className={`h-2 w-2 shrink-0 rounded-full ${alert.checked ? "bg-muted-foreground/40" : "bg-changed"}`}
+                className={`h-3 w-3 shrink-0 rounded-full border ${alert.checked ? "bg-card" : "bg-changed"}`}
               />
               <span className="min-w-0 flex-1 truncate font-medium">{alert.monitorName || alert.url || "Monitor"}</span>
               <span className="shrink-0 text-muted-foreground">{timeAgo(alert.receivedAt)}</span>
@@ -172,8 +172,8 @@ export default function MonitorList() {
   if (monitors.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-4 text-center">
-        <div className="rounded-full bg-primary/10 p-4">
-          <Pin className="h-8 w-8 text-primary" />
+        <div className="border bg-primary p-4 shadow-md">
+          <Pin className="h-8 w-8 text-primary-foreground" />
         </div>
         <div className="max-w-md">
           <h2 className="text-2xl font-semibold tracking-tight">Nothing pinned yet</h2>

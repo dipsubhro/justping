@@ -458,8 +458,8 @@ export default function ElementSelector() {
         <CardHeader className="p-3 border-b space-y-0">
           {/* Viewport header with URL input and buttons */}
           <div className="flex items-center gap-2">
-            <div className={`hidden h-2.5 w-2.5 shrink-0 rounded-full sm:block transition-colors ${
-              loadedUrl && !isLoading && !error ? 'bg-success' : 'bg-none border border-muted-foreground'
+            <div className={`hidden h-3 w-3 shrink-0 rounded-full border sm:block transition-colors ${
+              loadedUrl && !isLoading && !error ? 'bg-primary' : 'bg-card'
             }`} />
             <div className="flex min-w-0 flex-1 flex-wrap gap-2">
               <div className="relative min-w-0 basis-full sm:flex-1 sm:basis-0">
@@ -499,14 +499,14 @@ export default function ElementSelector() {
         <CardContent className="flex-1 p-0 relative overflow-hidden bg-muted/20">
           {!loadedUrl ? (
             <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-8 text-muted-foreground">
-              <div className="w-16 h-16 bg-muted rounded-full flex items-center justify-center mb-4">
-                <Globe className="h-8 w-8 opacity-50" />
+              <div className="w-16 h-16 border bg-primary text-primary-foreground shadow flex items-center justify-center mb-4">
+                <Globe className="h-8 w-8" />
               </div>
-              <h3 className="text-lg font-medium mb-2">No page loaded yet</h3>
+              <h3 className="text-lg font-bold text-foreground mb-2">No page loaded yet</h3>
               <p className="max-w-md text-sm mb-6">
                 Paste a link above and press Load. The page opens here so you can click the part you want to watch.
               </p>
-              <div className="flex items-center gap-4 text-xs bg-background/50 px-4 py-2 rounded-full border">
+              <div className="flex items-center gap-4 text-xs bg-card px-4 py-2 border">
                 <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-chart-4" /> Hover to highlight</span>
                 <span className="w-px h-3 bg-border" />
                 <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-primary" /> Click to pin</span>
@@ -515,9 +515,9 @@ export default function ElementSelector() {
           ) : (
             <>
               {error ? (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 backdrop-blur-sm z-50">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-background z-50">
                   <div className="p-6 max-w-sm text-center">
-                    <div className="w-12 h-12 bg-destructive/10 text-destructive rounded-full flex items-center justify-center mx-auto mb-4">
+                    <div className="w-12 h-12 border bg-destructive text-destructive-foreground flex items-center justify-center mx-auto mb-4">
                       <Info className="h-6 w-6" />
                     </div>
                     <h3 className="text-lg font-medium text-destructive mb-2">Failed to Load</h3>
@@ -539,7 +539,7 @@ export default function ElementSelector() {
               )}
 
               {isLoading && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/50 backdrop-blur-[1px] z-40">
+                <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 z-40">
                   <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
                   <span className="text-sm font-medium">{loadingStatus || 'Loading...'}</span>
                 </div>
@@ -548,7 +548,7 @@ export default function ElementSelector() {
               {/* Hover highlight */}
               {hoverRect && !pinnedElement && (
                 <div
-                  className="pointer-events-none border-2 border-chart-4 bg-chart-4/15 transition-all duration-75 z-20"
+                  className="pointer-events-none border-[3px] border-chart-4 bg-chart-4/15 transition-all duration-75 z-20"
                   style={{
                     top: hoverRect.top,
                     left: hoverRect.left,
@@ -562,7 +562,7 @@ export default function ElementSelector() {
               {/* Pinned highlight */}
               {pinnedElement && (
                 <div
-                  className="pointer-events-none border-2 border-primary bg-primary/20 z-30"
+                  className="pointer-events-none border-[3px] border-primary bg-primary/20 z-30"
                   style={{
                     top: pinnedElement.rect.top,
                     left: pinnedElement.rect.left,
@@ -580,13 +580,13 @@ export default function ElementSelector() {
       {/* Selector Panel */}
       {pinnedElement && (
         <Card 
-          className="absolute bottom-6 left-1/2 -translate-x-1/2 w-full max-w-xl shadow-lg border-2 border-primary/20 cursor-pointer hover:border-primary transition-colors animate-in slide-in-from-bottom-4 fade-in z-50"
+          className="absolute bottom-6 left-1/2 -translate-x-1/2 w-full max-w-xl shadow-lg cursor-pointer hover:bg-accent transition-colors animate-in slide-in-from-bottom-4 fade-in z-50"
           onClick={copySelector}
         >
           <CardContent className="p-4 flex items-center gap-4">
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-1">
-                <span className="font-mono text-xs font-bold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
+                <span className="font-mono text-xs font-bold text-primary-foreground bg-primary border px-1.5 py-0.5">
                   &lt;{pinnedElement.tagName}&gt;
                 </span>
                 {copied && (
@@ -629,7 +629,7 @@ export default function ElementSelector() {
 
       {/* Success/Error Dialog */}
       <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
-        <DialogContent className={dialogType === 'success' ? 'border-success/50' : 'border-destructive/50'}>
+        <DialogContent>
           <DialogHeader>
             <DialogTitle className={dialogType === 'success' ? 'text-success' : 'text-destructive'}>
               {dialogType === 'success' ? 'Monitor created' : 'Monitor not created'}

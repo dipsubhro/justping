@@ -15,7 +15,7 @@ import {
 import { timeAgo } from "@/lib/time"
 
 const statusStyles: Record<Monitor["status"], { label: string; dot: string }> = {
-  active: { label: "Watching", dot: "bg-success" },
+  active: { label: "Watching", dot: "bg-primary" },
   paused: { label: "Paused", dot: "bg-muted-foreground" },
   error: { label: "Failing", dot: "bg-destructive" },
 }
@@ -102,7 +102,7 @@ export function MonitorCard({
       <CardContent className="flex flex-1 flex-col justify-end gap-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm text-muted-foreground">
           <span className="flex items-center gap-1.5">
-            <span className={`h-2 w-2 rounded-full ${status.dot}`} />
+            <span className={`h-3 w-3 rounded-full border ${status.dot}`} />
             {status.label}
           </span>
           <span className="flex items-center gap-1.5">
@@ -123,15 +123,11 @@ export function MonitorCard({
 
         <div className="flex items-center justify-between gap-2">
           {latestAlert ? (
-            <Badge
-              asChild
-              variant="outline"
-              className={latestAlert.checked ? "text-muted-foreground" : "border-changed/40 bg-changed/10 text-changed"}
-            >
+            <Badge asChild variant={latestAlert.checked ? "outline" : "changed"}>
               <Link to="/navigate/alerts">Changed {timeAgo(latestAlert.receivedAt)}</Link>
             </Badge>
           ) : (
-            <Badge variant="outline" className="text-muted-foreground">
+            <Badge variant="outline">
               {monitor.hasChanged ? "Has changed" : "No changes yet"}
             </Badge>
           )}

@@ -42,7 +42,7 @@ export default function Analytics() {
                 title="Analytics"
                 description="How often your pages change, and when."
             >
-                <Badge variant="outline" className="border-primary/30 bg-primary/10 text-primary">
+                <Badge>
                     110 changes this month
                 </Badge>
             </PageHeader>
@@ -115,7 +115,7 @@ export default function Analytics() {
                                 <XAxis dataKey="month" tickLine={false} axisLine={false} />
                                 <YAxis tickLine={false} axisLine={false} />
                                 <ChartTooltip content={<ChartTooltipContent />} />
-                                <Bar dataKey="changes" fill="var(--chart-1)" radius={4} />
+                                <Bar dataKey="changes" fill="var(--chart-1)" stroke="var(--border)" strokeWidth={2} />
                             </BarChart>
                         </ChartContainer>
                     </CardContent>
@@ -137,7 +137,7 @@ export default function Analytics() {
                                     type="monotone" 
                                     dataKey="alerts" 
                                     stroke="var(--chart-2)" 
-                                    strokeWidth={2}
+                                    strokeWidth={4}
                                     dot={{ fill: "var(--chart-2)" }}
                                 />
                             </LineChart>
