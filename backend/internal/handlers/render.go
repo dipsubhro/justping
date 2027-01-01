@@ -7,10 +7,12 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"time"
 )
 
 // HandleRender serves GET /api/render?url=<encoded-url>
 // It renders the target URL in a headless browser and returns sanitized HTML.
+// Visitors without an account can use it from our own pages, within limits.
 func HandleRender(w http.ResponseWriter, r *http.Request) {
 	enableCORS(w)
 
@@ -28,7 +30,9 @@ func HandleRender(w http.ResponseWriter, r *http.Request) {
 	if authServiceURL == "" {
 		authServiceURL = "http://localhost:8787"
 	}
-	if _, err := auth.VerifySession(r, authServiceURL); err != nil {
+	_, authErr := auth.VerifySession(r, authServiceURL)
+	guest := authErr != nil
+	if guest && !isPageFetch(r) {
 		http.Error(w, "Unauthorized", http.StatusUnauthorized)
 		return
 	}
@@ -41,6 +45,20 @@ func HandleRender(w http.ResponseWriter, r *http.Request) {
 	if err := netguard.ValidateURL(targetURL); err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
+	}
+
+	if guest {
+		select {
+		case guestSlots <- struct{}{}:
+			defer func() { <-guestSlots }()
+		default:
+			http.Error(w, "busy, try again shortly", http.StatusServiceUnavailable)
+			return
+		}
+		if !guestRenders.allow(clientKey(r), time.Now()) {
+			http.Error(w, "too many pages, sign in to keep going", http.StatusTooManyRequests)
+			return
+		}
 	}
 
 	log.Printf("[render] rendering %s", targetURL)

@@ -1,18 +1,18 @@
 import { useEffect, useState } from "react"
 import {
-    Home,
-    Monitor,
-    Pin,
-    BarChart,
-    Bell,
-    Plug,
+    LayoutDashboard,
+    ScanEye,
+    SquareMousePointer,
+    BellRing,
+    ChartColumn,
     CreditCard,
+    Plug,
     LogOut
 } from "lucide-react"
 import { Link, useNavigate, useLocation } from "react-router-dom"
 import { authClient } from "@/lib/auth-client"
 import { fetchAlerts, type Alert } from "@/api/alerts"
-import { useDemo } from "@/context/DemoContext"
+import { Logo } from "@/components/Logo"
 
 import {
     Sidebar,
@@ -20,7 +20,6 @@ import {
     SidebarFooter,
     SidebarGroup,
     SidebarGroupContent,
-    SidebarGroupLabel,
     SidebarMenu,
     SidebarMenuButton,
     SidebarMenuItem,
@@ -28,17 +27,17 @@ import {
 
 // Menu items grouped structure
 const mainItems = [
-    { title: "Dashboard", url: "/navigate/dashboard", icon: Home },
-    { title: "Monitors", url: "/navigate/monitors", icon: Monitor },
-    { title: "Create Monitor", url: "/navigate/pinning", icon: Pin },
-    { title: "Analytics", url: "/navigate/analytics", icon: BarChart },
-    { title: "Alerts", url: "/navigate/alerts", icon: Bell },
+    { title: "Dashboard", url: "/navigate/dashboard", icon: LayoutDashboard },
+    { title: "Monitors", url: "/navigate/monitors", icon: ScanEye },
+    { title: "New monitor", url: "/navigate/pinning", icon: SquareMousePointer },
+    { title: "Analytics", url: "/navigate/analytics", icon: ChartColumn },
+    { title: "Alerts", url: "/navigate/alerts", icon: BellRing },
     { title: "Integrations", url: "/navigate/integrations", icon: Plug },
 ]
 
 const footerItems = [
-    { title: "Pricing", url: "/navigate/billing", icon: CreditCard },
-    { title: "Sign Out", url: "#", icon: LogOut },
+    { title: "Billing", url: "/navigate/billing", icon: CreditCard },
+    { title: "Sign out", url: "#", icon: LogOut },
 ]
 
 export function AppSidebar() {
@@ -46,18 +45,12 @@ export function AppSidebar() {
     const location = useLocation()
     const pathname = location.pathname
 
-    const { isDemoMode, demoAlerts } = useDemo()
     const [hasUnreadAlerts, setHasUnreadAlerts] = useState(false)
 
     useEffect(() => {
         const checkAlerts = async () => {
             try {
-                let currentAlerts: Alert[] = [];
-                if (isDemoMode) {
-                    currentAlerts = demoAlerts;
-                } else {
-                    currentAlerts = await fetchAlerts();
-                }
+                const currentAlerts = await fetchAlerts();
                 setHasUnreadAlerts(currentAlerts.some((a: Alert) => !a.checked));
             } catch (err) {
                 console.error("Failed to fetch alerts for sidebar indicator", err);
@@ -65,7 +58,7 @@ export function AppSidebar() {
         };
 
         checkAlerts();
-    }, [isDemoMode, demoAlerts, pathname]);
+    }, [pathname]);
 
     const handleSignOut = async () => {
         await authClient.signOut()
@@ -80,32 +73,28 @@ export function AppSidebar() {
                 {/* Logo Section */}
                 <Link
                     to="/"
-                    className="mx-2 mb-2 block rounded-lg p-4 transition-colors hover:bg-accent/50 group-data-[collapsible=icon]:hidden"
+                    className="mx-2 mt-2 block rounded-lg px-2 py-3 transition-colors hover:bg-accent/50 group-data-[collapsible=icon]:hidden"
                 >
-                    <div className="flex items-center gap-2 px-2">
-                        <Bell className="h-5 w-5 text-primary" />
-                        <span className="text-lg font-bold">JustPing</span>
-                    </div>
+                    <Logo />
                 </Link>
 
                 <SidebarGroup className="group-data-[collapsible=icon]:px-0">
-                    <SidebarGroupLabel>Main Navigation</SidebarGroupLabel>
-                    <SidebarGroupContent>
+                                        <SidebarGroupContent>
                         <SidebarMenu className="group-data-[collapsible=icon]:items-center">
                             {mainItems.map((item) => (
                                 <SidebarMenuItem key={item.title}>
                                     <SidebarMenuButton 
                                         asChild
-                                        isActive={pathname === item.url || (item.url === "/navigate" && pathname === "/navigate/dashboard")}
+                                        isActive={pathname === item.url}
                                         tooltip={item.title}
                                     >
                                         <Link to={item.url}>
                                             <div className="relative flex items-center justify-center">
-                                                <item.icon />
+                                                <item.icon className="size-4" />
                                                 {item.title === "Alerts" && hasUnreadAlerts && (
                                                     <span className="absolute -top-1 -right-1 flex h-2 w-2">
-                                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-red-400 opacity-75"></span>
-                                                        <span className="relative inline-flex rounded-full h-2 w-2 bg-red-500"></span>
+                                                        <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-changed opacity-75"></span>
+                                                        <span className="relative inline-flex rounded-full h-2 w-2 bg-changed"></span>
                                                     </span>
                                                 )}
                                             </div>
@@ -123,17 +112,17 @@ export function AppSidebar() {
                 <SidebarMenu className="group-data-[collapsible=icon]:items-center">
                     {footerItems.map((item) => (
                         <SidebarMenuItem key={item.title}>
-                            {item.title === "Sign Out" ? (
+                            {item.title === "Sign out" ? (
                                 <SidebarMenuButton
                                     onClick={handleSignOut}
-                                    className="cursor-pointer text-red-500 hover:bg-red-50 hover:text-red-600"
+                                    className="cursor-pointer "
                                     tooltip={item.title}
                                 >
                                     <item.icon />
                                     <span className={menuItemLabelClassName}>{item.title}</span>
                                 </SidebarMenuButton>
                             ) : (
-                                <SidebarMenuButton asChild tooltip={item.title}>
+                                <SidebarMenuButton asChild isActive={pathname === item.url} tooltip={item.title}>
                                     <Link to={item.url}>
                                         <item.icon />
                                         <span className={menuItemLabelClassName}>{item.title}</span>

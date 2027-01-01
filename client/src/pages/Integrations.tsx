@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
@@ -97,26 +98,23 @@ export default function Integrations() {
 
     return (
         <div className="app-page max-w-5xl">
-            <div className="flex items-center justify-between gap-4">
-                <div>
-                    <h2 className="text-2xl font-semibold tracking-tight">Integrations</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        Connect JustPing with the tools your team already uses.
-                    </p>
-                </div>
-                <Badge variant="outline" className="border-primary/25 bg-primary/10 px-3 py-1 text-primary">
+            <PageHeader
+                title="Integrations"
+                description="Connect JustPing with the tools you already use."
+            >
+                <Badge>
                     {Object.values(connectedStates).filter(Boolean).length} connected
                 </Badge>
-            </div>
+            </PageHeader>
 
             {categories.map(category => (
                 <div key={category.key} className="space-y-4">
                     <h3 className="text-lg font-semibold capitalize">{category.label}</h3>
-                    <div className="grid gap-4 md:grid-cols-2">
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                         {integrations
                             .filter(i => i.category === category.key)
                             .map(integration => (
-                                <Card key={integration.id} className="hover:bg-secondary/10 transition-colors">
+                                <Card key={integration.id} >
                                     <CardHeader className="pb-3">
                                         <div className="flex items-center justify-between">
                                             <div className="flex items-center gap-3">

@@ -28,7 +28,7 @@ const pricingTiers = [
     popular: false,
     features: [
       { text: "1 monitor", included: true },
-      { text: "Every 24 hours checks", included: true },
+      { text: "Checks every 24 hours", included: true },
       { text: "7 days history retention", included: true },
       { text: "In-App Alerts", included: true },
       { text: "Visual selector tool", included: true },
@@ -43,11 +43,11 @@ const pricingTiers = [
     priceMonthly: "₹499",
     priceAnnually: "₹399",
     buttonText: "Get Pro",
-    buttonVariant: "default",
+    buttonVariant: "outline",
     popular: false,
     features: [
       { text: "15 monitors", included: true },
-      { text: "Every 1 hour checks", included: true },
+      { text: "Checks every hour", included: true },
       { text: "30 days history retention", included: true },
       { text: "In-App & Email Alerts", included: true },
       { text: "Visual selector tool", included: true },
@@ -66,7 +66,7 @@ const pricingTiers = [
     popular: true,
     features: [
       { text: "75 monitors", included: true },
-      { text: "Every 5 minutes checks", included: true },
+      { text: "Checks every 5 minutes", included: true },
       { text: "90 days history retention", included: true },
       { text: "All Alerts + Webhooks", included: true },
       { text: "Visual selector tool", included: true },
@@ -86,15 +86,8 @@ const Pricing = ({ className }: PricingProps) => {
 
   return (
     <section className={cn("pb-8", className)}>
-      <div className="container px-4 md:px-6 mx-auto max-w-6xl">
-        <div className="flex flex-col items-center justify-center space-y-4 text-center">
-          <div className="space-y-2">
-            <h2 className="text-3xl font-bold tracking-tighter sm:text-4xl md:text-5xl">Simple, transparent pricing</h2>
-            <p className="max-w-[900px] text-muted-foreground text-sm xl:text-base/relaxed">
-              Choose the perfect plan for your tracking needs. Upgrade anytime as your monitors grow.
-            </p>
-          </div>
-          <div className="flex items-center space-x-4 pt-2">
+        <div>
+          <div className="flex items-center space-x-4">
             <Label htmlFor="billing-toggle" className={cn(!isAnnual && "font-bold")}>Monthly</Label>
             <Switch
               id="billing-toggle"
@@ -104,25 +97,25 @@ const Pricing = ({ className }: PricingProps) => {
             <Label htmlFor="billing-toggle" className={cn(isAnnual && "font-bold")}>Annually (Save up to 20%)</Label>
           </div>
         </div>
-        <div className="grid grid-cols-1 gap-4 pt-6 md:grid-cols-3 lg:gap-8">
+        <div className="grid grid-cols-1 gap-4 pt-8 md:grid-cols-3 md:gap-6">
           {pricingTiers.map((tier) => (
             <Card 
               key={tier.title} 
-              className={cn("flex flex-col justify-between", tier.popular ? "border-primary shadow-lg ring-2 ring-primary/20 scale-105" : "")}
+              className={cn("flex flex-col justify-between", tier.popular && "border-primary shadow-xl")}
             >
               <div>
                 <CardHeader>
                   <div className="flex items-center justify-between">
                     <CardTitle className="text-2xl">{tier.title}</CardTitle>
                     {tier.popular && (
-                      <Badge variant="default" className="uppercase text-[10px] font-semibold tracking-wider">Most Popular</Badge>
+                      <Badge variant="default" className="">Most popular</Badge>
                     )}
                   </div>
                   <CardDescription className="pt-1.5">{tier.description}</CardDescription>
                 </CardHeader>
                 <CardContent className="space-y-4">
                   <div className="flex items-baseline gap-2">
-                    <span className="text-4xl font-bold">
+                    <span className="text-4xl font-extrabold">
                         {isAnnual ? tier.priceAnnually : tier.priceMonthly}
                     </span>
                     <span className="text-muted-foreground font-medium">/month</span>
@@ -131,15 +124,15 @@ const Pricing = ({ className }: PricingProps) => {
                     {tier.features.map((feature, i) => (
                       <li key={i} className="flex items-center gap-3">
                         {feature.included ? (
-                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-primary/10">
-                            <Check className="h-4 w-4 text-primary" />
+                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border bg-primary">
+                            <Check className="h-4 w-4 text-primary-foreground" />
                           </div>
                         ) : (
-                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-muted">
-                            <X className="h-4 w-4 text-muted-foreground/50" />
+                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border bg-muted">
+                            <X className="h-4 w-4 text-muted-foreground" />
                           </div>
                         )}
-                        <span className={cn("text-sm", !feature.included && "text-muted-foreground font-light")}>
+                        <span className={cn("text-sm", !feature.included && "text-muted-foreground ")}>
                           {feature.text}
                         </span>
                       </li>
@@ -158,7 +151,6 @@ const Pricing = ({ className }: PricingProps) => {
             </Card>
           ))}
         </div>
-      </div>
     </section>
   );
 };

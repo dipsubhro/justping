@@ -1,7 +1,21 @@
 // API client for monitor operations
 const API_BASE_URL = `${import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'}/api`
 
-export interface Monitor {
+/** The settings a user picks when creating or editing a monitor. */
+export interface MonitorSettings {
+  frequency: {
+    value: number
+    unit: 'minutes' | 'hours' | 'days'
+  }
+  duration: {
+    type: 'forever' | 'until_date' | 'first_change'
+    endDate?: string
+  }
+  alertsEnabled: boolean
+}
+
+export interface Monitor extends Omit<MonitorSettings, 'duration'> {
+  duration?: MonitorSettings['duration']
   _id: string
   userId: string
   websiteName: string
@@ -10,24 +24,22 @@ export interface Monitor {
   selector?: string | null
   status: 'active' | 'paused' | 'error'
   lastChecked: string
-  frequency: {
-    value: number
-    unit: 'minutes' | 'hours'
-  }
   hasChanged: boolean
+  nextCheckAt: string
   createdAt: string
   updatedAt: string
 }
 
-export interface CreateMonitorData {
+export interface CreateMonitorData extends Partial<MonitorSettings> {
   websiteName: string
   targetType: string
   url: string
   selector?: string
-  frequency?: {
-    value: number
-    unit: 'minutes' | 'hours'
-  }
+}
+
+export interface UpdateMonitorData extends Partial<MonitorSettings> {
+  websiteName?: string
+  status?: 'active' | 'paused'
 }
 
 // Helper to make authenticated requests
@@ -77,11 +89,17 @@ export const monitorApi = {
   },
 
   // Update monitor
-  async updateMonitor(id: string, data: Partial<CreateMonitorData>): Promise<Monitor> {
+  async updateMonitor(id: string, data: UpdateMonitorData): Promise<Monitor> {
     const response = await fetchWithAuth(`${API_BASE_URL}/monitors/${id}`, {
       method: 'PUT',
       body: JSON.stringify(data),
     })
+    return response.json()
+  },
+
+  // Ask for a check to run soon. Resolves once it's queued, not once it's done.
+  async checkMonitor(id: string): Promise<Monitor> {
+    const response = await fetchWithAuth(`${API_BASE_URL}/monitors/${id}/check`, { method: 'POST' })
     return response.json()
   },
 

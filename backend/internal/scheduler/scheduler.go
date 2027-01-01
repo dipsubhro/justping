@@ -38,6 +38,7 @@ type Scheduler struct {
 	tick    time.Duration
 	workers int
 
+	wake     chan struct{}
 	stop     chan struct{}
 	stopOnce sync.Once
 	wg       sync.WaitGroup
@@ -56,6 +57,7 @@ func New(store *shots.Store) *Scheduler {
 		store:   store,
 		tick:    defaultTick,
 		workers: workers,
+		wake:    make(chan struct{}, 1),
 		stop:    make(chan struct{}),
 	}
 }
@@ -77,9 +79,20 @@ func (s *Scheduler) Start() {
 				return
 			case <-ticker.C:
 				s.runOnce()
+			case <-s.wake:
+				s.runOnce()
 			}
 		}
 	}()
+}
+
+// Wake asks for a pass now instead of at the next tick. It never blocks, and
+// requests made while a pass is running collapse into one follow-up pass.
+func (s *Scheduler) Wake() {
+	select {
+	case s.wake <- struct{}{}:
+	default:
+	}
 }
 
 // Stop halts the loop and waits for the current pass to finish.
@@ -300,10 +313,8 @@ func (s *Scheduler) recordSuccess(ctx context.Context, m models.Monitor, extra b
 	}
 
 	// Honour an end date once the monitor has run its course.
-	if m.Duration != nil && m.Duration.Type == "until_date" && m.Duration.EndDate != "" {
-		if end, err := parseEndDate(m.Duration.EndDate); err == nil && now.After(end) {
-			set["status"] = "paused"
-		}
+	if m.Duration.Ended(now) {
+		set["status"] = "paused"
 	}
 
 	update := bson.M{"$set": set, "$unset": bson.M{"lastError": ""}}
@@ -346,15 +357,6 @@ func nextCheck(from time.Time, m models.Monitor) time.Time {
 	interval := m.Frequency.Interval()
 	jitter := time.Duration(rand.Int63n(int64(interval/10) + 1))
 	return from.Add(interval + jitter)
-}
-
-func parseEndDate(s string) (time.Time, error) {
-	for _, layout := range []string{time.RFC3339, "2006-01-02"} {
-		if t, err := time.Parse(layout, s); err == nil {
-			return t, nil
-		}
-	}
-	return time.Time{}, os.ErrInvalid
 }
 
 func truncate(s string, n int) string {

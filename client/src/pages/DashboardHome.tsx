@@ -1,4 +1,4 @@
-
+import { PageHeader } from "@/components/PageHeader"
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from "@/components/ui/card"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -15,8 +15,9 @@ import {
 export default function DashboardHome() {
     return (
         <div className="app-page">
+            <PageHeader title="Dashboard" description="Your monitors at a glance." />
             {/* Stats Row */}
-            <div className="grid auto-rows-min gap-4 md:grid-cols-3">
+            <div className="grid auto-rows-min grid-cols-1 gap-4 md:grid-cols-3">
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between pb-2 space-y-0">
                         <CardTitle className="text-sm font-medium">Total Monitors</CardTitle>
@@ -50,8 +51,8 @@ export default function DashboardHome() {
             </div>
 
             {/* Main Content Area */}
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-7">
-                <Card className="col-span-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-7">
+                <Card className="lg:col-span-4">
                     <CardHeader>
                         <CardTitle>Recent Activity</CardTitle>
                         <CardDescription>Latest checks from your monitors.</CardDescription>
@@ -61,7 +62,7 @@ export default function DashboardHome() {
                             {[1, 2, 3, 4, 5].map((i) => (
                                 <div key={i} className="flex items-center justify-between border-b pb-2 last:border-0 last:pb-0">
                                     <div className="flex items-center gap-4">
-                                        <div className={`h-2 w-2 rounded-full ${i === 1 ? 'bg-red-500' : 'bg-green-500'}`} />
+                                        <div className={`h-3 w-3 rounded-full border ${i === 1 ? 'bg-destructive' : 'bg-primary'}`} />
                                         <div>
                                             <p className="text-sm font-medium leading-none">api.justping.com</p>
                                             <p className="text-xs text-muted-foreground">Latency: {20 + i * 5}ms</p>
@@ -89,7 +90,7 @@ export default function DashboardHome() {
                         </div>
                     </CardContent>
                 </Card>
-                <Card className="col-span-3">
+                <Card className="lg:col-span-3">
                     <CardHeader>
                         <CardTitle>System Status</CardTitle>
                         <CardDescription>Operational status of regions.</CardDescription>
@@ -98,15 +99,15 @@ export default function DashboardHome() {
                         <div className="space-y-2">
                             <div className="flex items-center justify-between">
                                 <span className="text-sm">North America</span>
-                                <Badge variant="outline" className="text-green-500 border-green-500">Operational</Badge>
+                                <Badge>Operational</Badge>
                             </div>
                             <div className="flex items-center justify-between">
                                 <span className="text-sm">Europe</span>
-                                <Badge variant="outline" className="text-green-500 border-green-500">Operational</Badge>
+                                <Badge>Operational</Badge>
                             </div>
                             <div className="flex items-center justify-between">
                                 <span className="text-sm">Asia Pacific</span>
-                                <Badge variant="outline" className="text-yellow-500 border-yellow-500">Degraded</Badge>
+                                <Badge variant="changed">Degraded</Badge>
                             </div>
                         </div>
                     </CardContent>

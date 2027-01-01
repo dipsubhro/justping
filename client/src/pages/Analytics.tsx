@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/PageHeader";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { type ChartConfig, ChartContainer, ChartTooltip, ChartTooltipContent } from "@/components/ui/chart";
@@ -36,21 +37,18 @@ const chartConfig = {
 
 export default function Analytics() {
     return (
-        <div className="app-page max-w-6xl">
-            <div className="flex items-center justify-between gap-4">
-                <div>
-                    <h2 className="text-2xl font-semibold tracking-tight">Analytics</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        Trends and response patterns across your monitoring stack.
-                    </p>
-                </div>
-                <Badge variant="outline" className="border-primary/25 bg-primary/10 px-3 py-1 text-primary">
+        <div className="app-page">
+            <PageHeader
+                title="Analytics"
+                description="How often your pages change, and when."
+            >
+                <Badge>
                     110 changes this month
                 </Badge>
-            </div>
+            </PageHeader>
 
             {/* Stats Cards */}
-            <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
                 <Card>
                     <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-2">
                         <CardTitle className="text-sm font-medium">Total Monitors</CardTitle>
@@ -59,7 +57,7 @@ export default function Analytics() {
                     <CardContent>
                         <div className="text-2xl font-bold">12</div>
                         <p className="text-xs text-muted-foreground">
-                            <span className="text-green-500">+2</span> from last month
+                            <span className="text-success">+2</span> from last month
                         </p>
                     </CardContent>
                 </Card>
@@ -70,7 +68,7 @@ export default function Analytics() {
                     </CardHeader>
                     <CardContent>
                         <div className="text-2xl font-bold">110</div>
-                        <div className="flex items-center text-xs text-green-500">
+                        <div className="flex items-center text-xs text-success">
                             <TrendingUp className="h-3 w-3 mr-1" />
                             +12% from last month
                         </div>
@@ -83,7 +81,7 @@ export default function Analytics() {
                     </CardHeader>
                     <CardContent>
                         <div className="text-2xl font-bold">31</div>
-                        <div className="flex items-center text-xs text-red-500">
+                        <div className="flex items-center text-xs text-changed">
                             <TrendingDown className="h-3 w-3 mr-1" />
                             -5% from last month
                         </div>
@@ -104,7 +102,7 @@ export default function Analytics() {
             </div>
 
             {/* Charts */}
-            <div className="grid gap-6 md:grid-cols-2">
+            <div className="grid grid-cols-1 gap-6 md:grid-cols-2">
                 <Card>
                     <CardHeader>
                         <CardTitle>Changes Over Time</CardTitle>
@@ -117,7 +115,7 @@ export default function Analytics() {
                                 <XAxis dataKey="month" tickLine={false} axisLine={false} />
                                 <YAxis tickLine={false} axisLine={false} />
                                 <ChartTooltip content={<ChartTooltipContent />} />
-                                <Bar dataKey="changes" fill="var(--chart-1)" radius={4} />
+                                <Bar dataKey="changes" fill="var(--chart-1)" stroke="var(--border)" strokeWidth={2} />
                             </BarChart>
                         </ChartContainer>
                     </CardContent>
@@ -139,7 +137,7 @@ export default function Analytics() {
                                     type="monotone" 
                                     dataKey="alerts" 
                                     stroke="var(--chart-2)" 
-                                    strokeWidth={2}
+                                    strokeWidth={4}
                                     dot={{ fill: "var(--chart-2)" }}
                                 />
                             </LineChart>

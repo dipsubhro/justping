@@ -47,10 +47,12 @@ export function generateSelector(element: Element): string {
 }
 
 /**
- * Check if an ID is unique in the document
+ * Check if an ID is unique in the document and likely to stay there
  */
 function isIdUnique(element: Element): boolean {
-    if (!element.id) return false;
+    // An all-number ID names a record (a story, a product), not a place on the
+    // page, so it goes away as soon as the list moves on.
+    if (!element.id || /^\d+$/.test(element.id)) return false;
     const doc = element.ownerDocument;
     if (!doc) return false;
 

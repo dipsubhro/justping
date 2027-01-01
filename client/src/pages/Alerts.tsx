@@ -1,10 +1,11 @@
+import { PageHeader } from "@/components/PageHeader";
 import { useEffect, useState } from "react";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { AlertCircle, Bell, CheckCircle2, Loader2 } from "lucide-react";
 import { fetchAlerts, markAlertsAsChecked, shotSrc, type Alert } from "@/api/alerts";
-import { useDemo } from "@/context/DemoContext";
+import { timeAgo } from "@/lib/time";
 
 /**
  * Before / after / diff thumbnails for a visual-diff alert.
@@ -26,14 +27,14 @@ function AlertShots({ alert }: { alert: Alert }) {
         <div className="grid gap-3 sm:grid-cols-3">
             {panes.map((pane) => (
                 <figure key={pane.label} className="space-y-1.5">
-                    <figcaption className="text-[0.7rem] font-medium uppercase tracking-wider text-muted-foreground/70">
+                    <figcaption className="text-xs text-muted-foreground">
                         {pane.label}
                     </figcaption>
                     <a
                         href={pane.src}
                         target="_blank"
                         rel="noreferrer"
-                        className="block overflow-hidden rounded-lg border border-white/10 bg-white/[0.02]"
+                        className="block overflow-hidden rounded-lg border bg-background transition-shadow hover:shadow"
                     >
                         <img
                             src={pane.src}
@@ -53,20 +54,11 @@ export default function Alerts() {
     const [alerts, setAlerts] = useState<Alert[]>([]);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState<string | null>(null);
-    const { isDemoMode, demoAlerts } = useDemo();
 
     useEffect(() => {
         const loadAlerts = async () => {
             try {
                 setLoading(true);
-                
-                if (isDemoMode) {
-                    // Simulate network delay
-                    await new Promise(resolve => setTimeout(resolve, 600));
-                    setAlerts(demoAlerts);
-                    setLoading(false);
-                    return;
-                }
 
                 // Fetch alerts
                 const data = await fetchAlerts();
@@ -84,23 +76,7 @@ export default function Alerts() {
         };
 
         loadAlerts();
-    }, [isDemoMode]);
-
-    // Format relative time
-    const formatRelativeTime = (dateStr: string) => {
-        const date = new Date(dateStr);
-        const now = new Date();
-        const diffMs = now.getTime() - date.getTime();
-        const diffMins = Math.floor(diffMs / 60000);
-        const diffHours = Math.floor(diffMs / 3600000);
-        const diffDays = Math.floor(diffMs / 86400000);
-
-        if (diffMins < 1) return "Just now";
-        if (diffMins < 60) return `${diffMins} min${diffMins > 1 ? 's' : ''} ago`;
-        if (diffHours < 24) return `${diffHours} hour${diffHours > 1 ? 's' : ''} ago`;
-        if (diffDays < 7) return `${diffDays} day${diffDays > 1 ? 's' : ''} ago`;
-        return date.toLocaleDateString();
-    };
+    }, []);
 
     // Alert heading: prefer the monitor's name, fall back to the watched URL.
     const getAlertTitle = (alert: Alert) => {
@@ -135,6 +111,8 @@ export default function Alerts() {
         return "A change was detected on the monitored page.";
     };
 
+    const unread = alerts.filter((alert) => !alert.checked).length;
+
     if (loading) {
         return (
             <div className="h-full flex items-center justify-center">
@@ -154,26 +132,21 @@ export default function Alerts() {
 
     return (
         <div className="app-page max-w-5xl">
-            <div className="flex items-center justify-between gap-4">
-                <div>
-                    <h2 className="text-2xl font-semibold tracking-tight">Alerts</h2>
-                    <p className="mt-1 text-sm text-muted-foreground">
-                        Review recent notifications from your monitors.
-                    </p>
-                </div>
-                <div className="flex items-center gap-2">
-                    <Badge variant="outline" className="border-primary/25 bg-primary/10 px-3 py-1 text-primary">
-                        {alerts.filter((alert) => !alert.checked).length} unread
-                    </Badge>
-                    <Badge variant="outline" className="border-white/10 bg-white/[0.03] px-3 py-1 text-foreground/75">
-                        {alerts.length} total
-                    </Badge>
-                </div>
-            </div>
+            <PageHeader
+                title="Alerts"
+                description="Every change JustPing has caught for you."
+            >
+                <Badge variant={unread > 0 ? "changed" : "outline"}>
+                    {unread} new
+                </Badge>
+                <Badge variant="outline" className="text-muted-foreground">
+                    {alerts.length} total
+                </Badge>
+            </PageHeader>
 
             {alerts.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center">
-                    <div className="rounded-full bg-muted p-4">
+                    <div className="rounded-xl border bg-card p-4 shadow-md">
                         <Bell className="h-8 w-8 text-muted-foreground" />
                     </div>
                     <div>
@@ -189,24 +162,21 @@ export default function Alerts() {
                         {alerts.map((alert) => (
                             <Card
                                 key={alert._id}
-                                className={`p-4 flex flex-col gap-4 hover:bg-secondary/10 transition-colors border-l-4 ${
-                                    alert.checked ? 'opacity-70' : ''
-                                }`}
-                                style={{ borderLeftColor: '#3b82f6' }}
+                                className="flex flex-col gap-4 p-4"
                             >
                                 <div className="flex flex-col sm:flex-row gap-4 items-start sm:items-center">
                                     <div className="shrink-0 mt-1 sm:mt-0">
                                         {alert.checked ? (
                                             <CheckCircle2 className="h-5 w-5 text-muted-foreground" />
                                         ) : (
-                                            <Bell className="h-5 w-5 text-blue-500" />
+                                            <Bell className="h-5 w-5 text-changed" />
                                         )}
                                     </div>
                                     <div className="flex-1 space-y-1">
                                         <div className="flex items-center gap-2">
                                             <h3 className="font-semibold text-base">{getAlertTitle(alert)}</h3>
                                             {!alert.checked && (
-                                                <Badge className="bg-blue-500/15 text-blue-600 border-blue-500/20">
+                                                <Badge variant="changed">
                                                     New
                                                 </Badge>
                                             )}
@@ -214,24 +184,24 @@ export default function Alerts() {
                                         <p className="text-sm text-muted-foreground leading-relaxed">
                                             {getAlertMessage(alert)}
                                         </p>
-                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-muted-foreground/70">
+                                        <div className="flex flex-wrap items-center gap-x-4 gap-y-1 pt-1 text-xs text-muted-foreground">
                                             {alert.monitorName && (
                                                 <>
                                                     <span className="flex items-center gap-1">
                                                         Monitor: <span className="font-medium text-foreground/80">{alert.monitorName}</span>
                                                     </span>
-                                                    <span>•</span>
+                                                    <span aria-hidden="true" className="hidden sm:inline">•</span>
                                                 </>
                                             )}
                                             {alert.selector && (
                                                 <>
-                                                    <code className="rounded bg-white/[0.06] px-1.5 py-0.5 font-mono text-[0.7rem] text-foreground/75">
+                                                    <code className="rounded-sm border bg-secondary px-1.5 py-0.5 font-mono text-[0.7rem] text-foreground/75">
                                                         {alert.selector}
                                                     </code>
-                                                    <span>•</span>
+                                                    <span aria-hidden="true" className="hidden sm:inline">•</span>
                                                 </>
                                             )}
-                                            <span>{formatRelativeTime(alert.receivedAt)}</span>
+                                            <span>{timeAgo(alert.receivedAt)}</span>
                                         </div>
                                     </div>
                                 </div>
@@ -239,10 +209,6 @@ export default function Alerts() {
                                 <AlertShots alert={alert} />
                             </Card>
                         ))}
-
-                        <div className="text-center py-8 text-muted-foreground text-sm">
-                            End of notifications
-                        </div>
                     </div>
                 </ScrollArea>
             )}
