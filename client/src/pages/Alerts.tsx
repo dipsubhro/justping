@@ -146,7 +146,7 @@ export default function Alerts() {
 
             {alerts.length === 0 ? (
                 <div className="flex-1 flex flex-col items-center justify-center gap-4 text-center">
-                    <div className="border bg-card p-4 shadow-md">
+                    <div className="rounded-xl border bg-card p-4 shadow-md">
                         <Bell className="h-8 w-8 text-muted-foreground" />
                     </div>
                     <div>
@@ -195,7 +195,7 @@ export default function Alerts() {
                                             )}
                                             {alert.selector && (
                                                 <>
-                                                    <code className="border bg-secondary px-1.5 py-0.5 font-mono text-[0.7rem] text-foreground/75">
+                                                    <code className="rounded-sm border bg-secondary px-1.5 py-0.5 font-mono text-[0.7rem] text-foreground/75">
                                                         {alert.selector}
                                                     </code>
                                                     <span aria-hidden="true" className="hidden sm:inline">•</span>

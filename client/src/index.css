@@ -4,9 +4,13 @@
 
 /*
  * Neobrutalist: flat colour, thick outlines (--border), hard offset shadows
- * (--shadow) and square corners. Green is for actions, coral is reserved for
- * "something changed". Light is the base; the `dark` class on <html> switches
+ * (--shadow) and square corners. Colours carry meaning: green is what you point
+ * at, pick and press, coral is "something changed". Yellow (--sun) and blue
+ * (--sky) are decoration. Light is the base; the `dark` class on <html> switches
  * to pitch black. Components use these tokens, never raw colours.
+ *
+ * Signed-in pages add `soft` to <html> (see Navigate.tsx): same colours, with
+ * thin lines, rounded corners and quiet shadows.
  *
  * --primary and --changed are bright fills. Their -ink versions are the same
  * hues made readable as text; `text-primary` and `text-changed` use those.
@@ -39,6 +43,10 @@
     --changed-ink: oklch(0.5 0.175 33);
     --changed-foreground: oklch(0.17 0.015 160);
     --changed: oklch(0.75 0.16 35);
+    --sun: oklch(0.89 0.17 95);
+    --sun-foreground: oklch(0.17 0.015 160);
+    --sky: oklch(0.8 0.11 235);
+    --sky-foreground: oklch(0.17 0.015 160);
     --success: oklch(0.5 0.125 155);
     --destructive: oklch(0.54 0.21 26);
     --destructive-foreground: oklch(1 0 0);
@@ -59,6 +67,15 @@
     --sidebar-ring: var(--ring);
 
     --radius: 0px;
+    --line: 2px;
+    /* How far raised things move when hovered and pressed. */
+    --lift: 1px;
+    --press: 3px;
+    --shadow-sm: 2px 2px 0 0 var(--shadow);
+    --shadow-base: 3px 3px 0 0 var(--shadow);
+    --shadow-md: 4px 4px 0 0 var(--shadow);
+    --shadow-lg: 6px 6px 0 0 var(--shadow);
+    --shadow-xl: 8px 8px 0 0 var(--shadow);
   }
 
   .dark {
@@ -93,6 +110,29 @@
     --sidebar-accent: var(--accent);
   }
 
+  .soft {
+    --background: oklch(0.982 0.008 150);
+    --accent: oklch(0.93 0.065 150);
+    --border: color-mix(in oklab, var(--foreground) 15%, transparent);
+    --input: color-mix(in oklab, var(--foreground) 50%, transparent);
+    --ring: var(--primary-ink);
+
+    --radius: 10px;
+    --line: 1px;
+    --lift: 0px;
+    --press: 1px;
+    --shadow-sm: 0 1px 2px oklch(0 0 0 / 0.06);
+    --shadow-base: 0 1px 2px oklch(0 0 0 / 0.08);
+    --shadow-md: 0 1px 3px oklch(0 0 0 / 0.07);
+    --shadow-lg: 0 8px 24px oklch(0 0 0 / 0.12);
+    --shadow-xl: 0 12px 32px oklch(0 0 0 / 0.14);
+  }
+
+  .soft.dark {
+    --background: oklch(0 0 0);
+    --accent: oklch(0.26 0.035 152);
+  }
+
   * {
     @apply border-border;
     scrollbar-color: var(--muted-foreground) transparent;
@@ -118,6 +158,20 @@
 
   .app-page--fill {
     @apply h-full min-h-full;
+  }
+
+  /* Hero: graph paper in the brand green, or on black in the dark. */
+  .hero-backdrop {
+    --hero: var(--primary);
+    background:
+      linear-gradient(color-mix(in oklab, var(--foreground) 12%, transparent) 2px, transparent 2px),
+      linear-gradient(90deg, color-mix(in oklab, var(--foreground) 12%, transparent) 2px, transparent 2px),
+      var(--hero);
+    background-size: 48px 48px;
+  }
+
+  .dark .hero-backdrop {
+    --hero: var(--background);
   }
 
   /* Sign-in backdrop: graph paper. */
@@ -153,7 +207,49 @@
   }
 }
 
+@keyframes watch-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes watch-in {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes watch-alert {
+  from {
+    opacity: 0;
+    transform: translateY(24px) rotate(-2deg);
+  }
+}
+
+/* WatchPreview: the old price, then the new one, then the alert. */
+.watch-old {
+  opacity: 0;
+}
+
+.watch-new {
+  background: var(--changed);
+  color: var(--changed-foreground);
+}
+
 @media (prefers-reduced-motion: no-preference) {
+  .watch-old {
+    opacity: 1;
+    animation: watch-out 1ms 1.6s forwards;
+  }
+
+  .watch-new {
+    animation: watch-in 1ms 1.6s backwards;
+  }
+
+  .watch-alert {
+    animation: watch-alert 380ms 2.1s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  }
+
   .pin-frame {
     animation: pin-in 420ms cubic-bezier(0.2, 0.8, 0.2, 1);
   }

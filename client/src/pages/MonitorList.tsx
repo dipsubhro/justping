@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react"
-import { AlertCircle, Loader2, Pin, Plus } from "lucide-react"
+import { AlertCircle, Loader2, Plus, SquareMousePointer } from "lucide-react"
 import { Link } from "react-router-dom"
 import { fetchAlerts, type Alert } from "@/api/alerts"
 import { monitorApi, type Monitor } from "@/api/monitors"
@@ -8,6 +8,7 @@ import { EditMonitorDialog } from "@/components/EditMonitorDialog"
 import { MonitorCard } from "@/components/MonitorCard"
 import { PageHeader } from "@/components/PageHeader"
 import { Button } from "@/components/ui/button"
+import { takePendingMonitor } from "@/lib/pending-monitor"
 import { timeAgo, timeUntil } from "@/lib/time"
 
 const POLL_MS = 3_000
@@ -33,11 +34,11 @@ function Summary({ monitors, alerts }: { monitors: Monitor[]; alerts: Alert[] })
   ]
 
   return (
-    <dl className="grid grid-cols-2 gap-0.5 rounded-xl border bg-border shadow-md md:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-px overflow-hidden rounded-xl border bg-border bg-clip-padding shadow-md md:grid-cols-4">
       {stats.map((stat) => (
         <div key={stat.label} className="bg-card p-4">
           <dt className="text-xs font-medium text-muted-foreground">{stat.label}</dt>
-          <dd className={`mt-1 text-2xl font-extrabold ${stat.className ?? ""}`}>{stat.value}</dd>
+          <dd className={`mt-1 text-2xl font-bold ${stat.className ?? ""}`}>{stat.value}</dd>
         </div>
       ))}
     </dl>
@@ -50,12 +51,12 @@ function RecentChanges({ alerts }: { alerts: Alert[] }) {
   return (
     <section>
       <div className="flex items-center justify-between">
-        <h2 className="text-xl font-extrabold">Recent changes</h2>
+        <h2 className="text-lg font-bold">Recent changes</h2>
         <Button variant="ghost" size="sm" asChild>
           <Link to="/navigate/alerts">See all</Link>
         </Button>
       </div>
-      <ul className="mt-2 divide-y border bg-card shadow-md">
+      <ul className="mt-2 divide-y overflow-hidden rounded-xl border bg-card shadow-md">
         {alerts.slice(0, 3).map((alert) => (
           <li key={alert._id}>
             <Link to="/navigate/alerts" className="flex items-center gap-3 px-4 py-3 text-sm hover:bg-accent">
@@ -72,11 +73,20 @@ function RecentChanges({ alerts }: { alerts: Alert[] }) {
   )
 }
 
+function Notice({ children }: { children: string }) {
+  return (
+    <p role="status" className="break-words rounded-md border bg-card px-4 py-3 text-sm font-medium shadow">
+      {children}
+    </p>
+  )
+}
+
 export default function MonitorList() {
   const [monitors, setMonitors] = useState<Monitor[]>([])
   const [alerts, setAlerts] = useState<Alert[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [notice, setNotice] = useState<string | null>(null)
   const [checks, setChecks] = useState<Record<string, PendingCheck>>({})
   const [cardErrors, setCardErrors] = useState<Record<string, string>>({})
   const [editing, setEditing] = useState<Monitor | null>(null)
@@ -96,6 +106,16 @@ export default function MonitorList() {
   const load = useCallback(async () => {
     setLoading(true)
     setError(null)
+    // Finish what they started on the landing page before signing in.
+    const pending = takePendingMonitor()
+    if (pending) {
+      try {
+        await monitorApi.createMonitor(pending)
+        setNotice(`JustPing is now watching "${pending.websiteName}".`)
+      } catch (err) {
+        setNotice(`Couldn't create your monitor for ${pending.url}: ${messageOf(err)}`)
+      }
+    }
     try {
       await refresh()
     } catch (err) {
@@ -172,15 +192,16 @@ export default function MonitorList() {
   if (monitors.length === 0) {
     return (
       <div className="flex flex-1 flex-col items-center justify-center gap-4 p-4 text-center">
-        <div className="border bg-primary p-4 shadow-md">
-          <Pin className="h-8 w-8 text-primary-foreground" />
+        <div className="rounded-xl border bg-primary p-4 shadow-md">
+          <SquareMousePointer className="h-8 w-8 text-primary-foreground" />
         </div>
         <div className="max-w-md">
-          <h2 className="text-2xl font-semibold tracking-tight">Nothing pinned yet</h2>
+          <h2 className="text-2xl font-semibold tracking-tight">Nothing to watch yet</h2>
           <p className="mt-2 text-muted-foreground">
             Pick a page, click the part you care about, and JustPing will watch it for you.
           </p>
         </div>
+        {notice && <Notice>{notice}</Notice>}
         <Button asChild size="lg" className="mt-2">
           <Link to="/navigate/pinning">
             <Plus />
@@ -204,6 +225,8 @@ export default function MonitorList() {
           </Link>
         </Button>
       </PageHeader>
+
+      {notice && <Notice>{notice}</Notice>}
 
       <Summary monitors={monitors} alerts={alerts} />
 

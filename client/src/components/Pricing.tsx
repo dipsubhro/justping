@@ -101,7 +101,7 @@ const Pricing = ({ className }: PricingProps) => {
           {pricingTiers.map((tier) => (
             <Card 
               key={tier.title} 
-              className={cn("flex flex-col justify-between", tier.popular && "shadow-xl")}
+              className={cn("flex flex-col justify-between", tier.popular && "border-primary shadow-xl")}
             >
               <div>
                 <CardHeader>
@@ -124,11 +124,11 @@ const Pricing = ({ className }: PricingProps) => {
                     {tier.features.map((feature, i) => (
                       <li key={i} className="flex items-center gap-3">
                         {feature.included ? (
-                          <div className="flex h-6 w-6 shrink-0 items-center justify-center border bg-primary">
+                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border bg-primary">
                             <Check className="h-4 w-4 text-primary-foreground" />
                           </div>
                         ) : (
-                          <div className="flex h-6 w-6 shrink-0 items-center justify-center border bg-muted">
+                          <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border bg-muted">
                             <X className="h-4 w-4 text-muted-foreground" />
                           </div>
                         )}

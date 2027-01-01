@@ -1,31 +1,74 @@
 import { useState } from "react"
 import { Link } from "react-router-dom"
-import { ArrowRight, Briefcase, PackageCheck, ScrollText, Tag } from "lucide-react"
+import {
+  ArrowRight,
+  BriefcaseBusiness,
+  FileDiff,
+  Link2,
+  MousePointer2,
+  PackageCheck,
+  SquareMousePointer,
+  Tag,
+} from "lucide-react"
 import { AuthModal } from "@/components/AuthModal"
 import type { AuthView } from "@/components/AuthForm"
+import ElementSelector from "@/components/ElementSelector"
 import { Logo } from "@/components/Logo"
 import { ThemeToggle } from "@/components/ThemeToggle"
-import { WatchPreview } from "@/components/WatchPreview"
+import { BeforeAfter, WatchPreview } from "@/components/WatchPreview"
 import { Button } from "@/components/ui/button"
 
-const steps = [
-  { title: "Paste a link", body: "JustPing opens the page in a real browser, so sites built with JavaScript work too." },
-  { title: "Click what matters", body: "Hover to highlight, click to pin. A price, a button, one table row." },
-  { title: "See what changed", body: "When it looks different, you get an alert with the before, the after and the difference." },
+const uses = [
+  { icon: Tag, tile: "bg-sun text-sun-foreground", title: "A price", body: "Buy when it drops.", before: "₹12,499", after: "₹9,999" },
+  { icon: PackageCheck, tile: "bg-primary text-primary-foreground", title: "Stock", body: "Get there before it sells out again.", before: "Sold out", after: "In stock" },
+  { icon: BriefcaseBusiness, tile: "bg-sky text-sky-foreground", title: "Job openings", body: "Apply while it's still new.", before: "3 open roles", after: "4 open roles" },
+  { icon: FileDiff, tile: "bg-changed text-changed-foreground", title: "The fine print", body: "Catch wording that quietly changes.", before: "30-day refunds", after: "14-day refunds" },
 ]
 
-const uses = [
-  { icon: Tag, title: "Prices", body: "Know when something you want gets cheaper." },
-  { icon: PackageCheck, title: "Stock", body: "Catch the moment “Sold out” disappears." },
-  { icon: Briefcase, title: "Job pages", body: "Spot new openings without checking daily." },
-  { icon: ScrollText, title: "Terms and docs", body: "Notice when the wording quietly changes." },
+const steps = [
+  {
+    title: "Open a page",
+    body: "Paste its link. JustPing opens it in a real browser.",
+    picture: (
+      <div className="flex w-full items-center border bg-card text-card-foreground shadow">
+        <span className="flex min-w-0 flex-1 items-center gap-2 px-3 font-mono text-sm">
+          <Link2 className="h-4 w-4 shrink-0" />
+          <span className="truncate">shop.example</span>
+        </span>
+        <span className="border-l bg-primary p-3 text-primary-foreground">
+          <ArrowRight className="h-5 w-5" />
+        </span>
+      </div>
+    ),
+  },
+  {
+    title: "Click the part you care about",
+    body: "Only that part is watched. Ads and banners won't bother you.",
+    picture: (
+      <div className="w-full space-y-3">
+        <div className="h-3 w-3/4 bg-foreground/15" />
+        <div className="relative w-fit border-[3px] border-primary bg-primary/20 px-3 py-1 text-2xl font-extrabold">
+          ₹12,499
+          <MousePointer2 className="absolute -bottom-5 -right-5 h-8 w-8 fill-card" />
+        </div>
+        <div className="h-3 w-1/2 bg-foreground/15" />
+      </div>
+    ),
+  },
+  {
+    title: "See what changed",
+    body: "JustPing keeps checking and shows you what it was and what it is now.",
+    picture: <BeforeAfter before="₹12,499" after="₹9,999" className="w-full shadow" />,
+  },
 ]
 
 export default function Landing() {
   const [authOpen, setAuthOpen] = useState(false)
   const [authView, setAuthView] = useState<AuthView>("login")
+  const [authReason, setAuthReason] = useState<string>()
 
-  const openAuth = (view: AuthView) => {
+  const openAuth = (view: AuthView, reason?: string) => {
+    setAuthReason(reason)
     setAuthView(view)
     setAuthOpen(true)
   }
@@ -48,72 +91,88 @@ export default function Landing() {
       </header>
 
       <main>
-        <section className="mx-auto grid max-w-6xl items-center gap-14 px-4 py-16 sm:px-6 md:py-24 lg:grid-cols-[1.1fr_1fr] lg:gap-16">
-          <div>
-            <h1 className="text-5xl font-extrabold leading-[1.15] tracking-tight sm:text-6xl lg:text-7xl">
-              Watch{" "}
-              <span className="inline-block -rotate-1 border-4 bg-primary px-3 text-primary-foreground shadow-lg">one part</span>{" "}
-              of any page.
-            </h1>
-            <p className="mt-6 max-w-lg text-lg leading-relaxed text-muted-foreground">
-              Pin a price, a stock label or a paragraph. JustPing keeps checking it and shows you exactly what changed.
-            </p>
-            <div className="mt-8 flex flex-wrap gap-3">
-              <Button size="lg" className="h-12 px-6 text-base" onClick={() => openAuth("signup")}>
-                Start watching for free
-                <ArrowRight />
-              </Button>
+        <section className="hero-backdrop border-b">
+          <div className="mx-auto grid max-w-6xl items-center gap-14 px-4 py-14 sm:px-6 md:py-20 lg:grid-cols-[1.15fr_1fr] lg:gap-16">
+            <div>
+              <h1 className="text-5xl font-extrabold leading-[1.12] tracking-tight text-primary-foreground dark:text-foreground sm:text-6xl lg:text-7xl">
+                Know when a web page{" "}
+                <span className="mt-3 inline-block -rotate-1 border-4 bg-changed px-3 text-changed-foreground shadow-lg">changes</span>
+              </h1>
+              <p className="mt-6 max-w-lg text-lg font-medium leading-relaxed text-primary-foreground dark:text-muted-foreground md:text-xl">
+                Click a price, a stock label or any other part of a page. JustPing keeps checking it and shows you what
+                changed.
+              </p>
+              <div className="mt-8 flex flex-wrap gap-4">
+                <Button asChild size="lg" className="h-14 bg-sun px-7 text-lg text-sun-foreground">
+                  <a href="#try">
+                    <SquareMousePointer className="!size-5" />
+                    Try it on a page
+                  </a>
+                </Button>
+                <Button size="lg" variant="outline" className="h-14 px-7 text-lg" onClick={() => openAuth("signup")}>
+                  Create free account
+                </Button>
+              </div>
             </div>
+            <WatchPreview className="mx-auto lg:mr-0" />
           </div>
-          <WatchPreview className="mx-auto lg:mr-0" />
         </section>
 
-        <section className="border-y bg-secondary">
-          <div className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-20">
+        <section id="try" className="mx-auto max-w-6xl scroll-mt-16 px-4 py-14 sm:px-6 md:py-20">
+          <h2 className="text-3xl font-extrabold tracking-tight md:text-5xl">Try it now</h2>
+          <p className="mb-8 mt-3 max-w-xl text-lg text-muted-foreground">
+            Open a page and click what you want to watch. You only need an account to save it.
+          </p>
+          <ElementSelector
+            embedded
+            onNeedsAccount={() => openAuth("signup", "Your monitor is ready. It starts as soon as you're signed in.")}
+          />
+        </section>
+
+        <section className="border-y bg-sun text-sun-foreground dark:bg-card dark:text-card-foreground">
+          <div className="mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-20">
             <h2 className="text-3xl font-extrabold tracking-tight md:text-5xl">How it works</h2>
-            <ol className="mt-10 grid gap-6 md:grid-cols-3">
-              {steps.map((step, i) => (
-                <li key={step.title} className="border bg-card p-6 shadow-lg">
-                  <span className="flex h-11 w-11 items-center justify-center border bg-primary text-xl font-extrabold text-primary-foreground">
-                    {i + 1}
-                  </span>
-                  <h3 className="mt-5 text-xl font-extrabold">{step.title}</h3>
-                  <p className="mt-2 leading-relaxed text-muted-foreground">{step.body}</p>
+            <ol className="mt-10 grid gap-8 md:grid-cols-3">
+              {steps.map((step) => (
+                <li key={step.title} className="flex flex-col border bg-card text-card-foreground shadow-lg">
+                  <div className="flex h-44 items-center border-b bg-secondary p-6" aria-hidden="true">
+                    {step.picture}
+                  </div>
+                  <div className="p-6">
+                    <h3 className="text-xl font-extrabold">{step.title}</h3>
+                    <p className="mt-2 leading-relaxed text-muted-foreground">{step.body}</p>
+                  </div>
                 </li>
               ))}
             </ol>
           </div>
         </section>
 
-        <section className="mx-auto max-w-6xl px-4 py-16 sm:px-6 md:py-20">
-          <h2 className="max-w-xl text-3xl font-extrabold tracking-tight md:text-5xl">What people pin</h2>
-          <ul className="mt-8 grid gap-6 md:grid-cols-2">
-            {uses.map(({ icon: Icon, title, body }) => (
-              <li key={title} className="flex gap-4 border bg-card p-5 shadow-md">
-                <span className="flex h-11 w-11 shrink-0 items-center justify-center border bg-primary text-primary-foreground">
-                  <Icon className="h-5 w-5" aria-hidden="true" />
-                </span>
-                <div>
-                  <h3 className="text-lg font-bold">{title}</h3>
-                  <p className="mt-1 text-muted-foreground">{body}</p>
+        <section className="mx-auto max-w-6xl px-4 py-14 sm:px-6 md:py-20">
+          <h2 className="text-3xl font-extrabold tracking-tight md:text-5xl">Things worth watching</h2>
+          <ul className="mt-10 grid gap-8 md:grid-cols-2">
+            {uses.map(({ icon: Icon, tile, title, body, before, after }) => (
+              <li key={title} className="border bg-card p-5 shadow-lg sm:p-6">
+                <div className="mb-5 flex items-center gap-4">
+                  <span className={`flex h-14 w-14 shrink-0 items-center justify-center border ${tile}`}>
+                    <Icon className="h-7 w-7" aria-hidden="true" />
+                  </span>
+                  <div>
+                    <h3 className="text-xl font-extrabold">{title}</h3>
+                    <p className="text-muted-foreground">{body}</p>
+                  </div>
                 </div>
+                <BeforeAfter before={before} after={after} />
               </li>
             ))}
           </ul>
         </section>
 
-        <section className="mx-auto max-w-6xl px-4 pb-20 sm:px-6">
-          <div className="flex flex-col items-start justify-between gap-6 border bg-primary shadow-xl p-8 text-primary-foreground md:flex-row md:items-center md:p-12">
-            <h2 className="max-w-lg text-3xl font-extrabold tracking-tight md:text-4xl">
-              Stop refreshing. Pin it instead.
-            </h2>
-            <Button
-              size="lg"
-              variant="outline"
-              className="h-12 px-6 text-base"
-              onClick={() => openAuth("signup")}
-            >
-              Create a free account
+        <section className="border-t bg-sky text-sky-foreground dark:bg-background dark:text-foreground">
+          <div className="mx-auto flex max-w-6xl flex-col items-start justify-between gap-8 px-4 py-14 sm:px-6 md:flex-row md:items-center md:py-20">
+            <h2 className="max-w-xl text-4xl font-extrabold tracking-tight md:text-5xl">Stop refreshing. Let JustPing do it.</h2>
+            <Button size="lg" className="h-14 px-7 text-lg" onClick={() => openAuth("signup")}>
+              Create free account
             </Button>
           </div>
         </section>
@@ -133,7 +192,7 @@ export default function Landing() {
         </div>
       </footer>
 
-      <AuthModal open={authOpen} defaultView={authView} onOpenChange={setAuthOpen} />
+      <AuthModal open={authOpen} defaultView={authView} description={authReason} onOpenChange={setAuthOpen} />
     </div>
   )
 }

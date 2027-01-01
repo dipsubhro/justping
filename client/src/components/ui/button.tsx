@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils"
 
 // Raised buttons sink into their shadow when pressed.
 const raised =
-  "border shadow hover:translate-x-px hover:translate-y-px hover:shadow-sm active:translate-x-[3px] active:translate-y-[3px] active:shadow-none"
+  "border shadow hover:translate-x-[var(--lift)] hover:translate-y-[var(--lift)] hover:shadow-sm active:translate-x-[var(--press)] active:translate-y-[var(--press)] active:shadow-none"
 
 const buttonVariants = cva(
   "inline-flex items-center justify-center gap-2 whitespace-nowrap rounded-md text-sm font-bold transition-[transform,box-shadow,background-color,color] duration-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50 disabled:shadow-none [&_svg]:pointer-events-none [&_svg]:size-4 [&_svg]:shrink-0",

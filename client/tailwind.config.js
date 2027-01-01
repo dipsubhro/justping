@@ -18,21 +18,21 @@ export default {
 			},
 			borderRadius: {
 				DEFAULT: 'var(--radius)',
-				sm: 'var(--radius)',
+				sm: 'max(0px, calc(var(--radius) - 3px))',
 				md: 'var(--radius)',
 				lg: 'var(--radius)',
 				xl: 'var(--radius)',
 				'2xl': 'var(--radius)'
 			},
 			borderWidth: {
-				DEFAULT: '2px'
+				DEFAULT: 'var(--line)'
 			},
 			boxShadow: {
-				sm: '2px 2px 0 0 var(--shadow)',
-				DEFAULT: '3px 3px 0 0 var(--shadow)',
-				md: '4px 4px 0 0 var(--shadow)',
-				lg: '6px 6px 0 0 var(--shadow)',
-				xl: '8px 8px 0 0 var(--shadow)'
+				sm: 'var(--shadow-sm)',
+				DEFAULT: 'var(--shadow-base)',
+				md: 'var(--shadow-md)',
+				lg: 'var(--shadow-lg)',
+				xl: 'var(--shadow-xl)'
 			},
 			textColor: {
 				primary: {
@@ -76,6 +76,14 @@ export default {
 					foreground: token('--destructive-foreground')
 				},
 				changed: token('--changed'),
+				sun: {
+					DEFAULT: token('--sun'),
+					foreground: token('--sun-foreground')
+				},
+				sky: {
+					DEFAULT: token('--sky'),
+					foreground: token('--sky-foreground')
+				},
 				success: token('--success'),
 				border: token('--border'),
 				input: token('--input'),

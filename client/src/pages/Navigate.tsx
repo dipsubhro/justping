@@ -1,3 +1,4 @@
+import { useLayoutEffect } from "react"
 import { AppSidebar } from "@/components/app-sidebar"
 import {
     SidebarProvider,
@@ -21,13 +22,19 @@ const titles: Record<string, string> = {
 export default function Navigate() {
     const location = useLocation();
 
+    // On <html> so menus and dialogs, which render outside this tree, get it too.
+    useLayoutEffect(() => {
+        document.documentElement.classList.add("soft");
+        return () => document.documentElement.classList.remove("soft");
+    }, []);
+
     return (
         <SidebarProvider className="h-screen w-screen overflow-hidden">
             <AppSidebar />
             <SidebarInset className="flex flex-col flex-1 h-full overflow-hidden">
                 <header className="flex h-16 shrink-0 items-center gap-2 border-b bg-sidebar px-4">
                     <SidebarTrigger className="-ml-1" />
-                    <div className="h-5 w-0.5 bg-border mx-2" />
+                    <div className="h-5 w-px bg-border mx-2" />
                     <nav className="flex items-center gap-2 text-sm flex-1">
                         <span className="font-bold text-foreground">{titles[location.pathname]}</span>
                     </nav>

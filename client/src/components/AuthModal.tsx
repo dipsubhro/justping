@@ -5,10 +5,12 @@ import { AuthForm, type AuthView } from "@/components/AuthForm"
 type AuthModalProps = {
   open: boolean
   defaultView?: AuthView
+  /** Replaces the line under the title, to say why an account is needed. */
+  description?: string
   onOpenChange: (open: boolean) => void
 }
 
-export function AuthModal({ open, defaultView = "login", onOpenChange }: AuthModalProps) {
+export function AuthModal({ open, defaultView = "login", description, onOpenChange }: AuthModalProps) {
   const [view, setView] = useState<AuthView>(defaultView)
 
   useEffect(() => {
@@ -22,7 +24,7 @@ export function AuthModal({ open, defaultView = "login", onOpenChange }: AuthMod
           {view === "login" ? "Sign in to JustPing" : "Create a JustPing account"}
         </DialogTitle>
         <DialogDescription className="sr-only">Use Google or your email address.</DialogDescription>
-        <AuthForm view={view} onViewChange={setView} />
+        <AuthForm view={view} description={description} onViewChange={setView} />
       </DialogContent>
     </Dialog>
   )

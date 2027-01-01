@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react"
 import {
-    Home,
-    Monitor,
-    Pin,
-    Bell,
+    LayoutDashboard,
+    ScanEye,
+    SquareMousePointer,
+    BellRing,
     ChartColumn,
     CreditCard,
     Plug,
@@ -27,11 +27,11 @@ import {
 
 // Menu items grouped structure
 const mainItems = [
-    { title: "Dashboard", url: "/navigate/dashboard", icon: Home },
-    { title: "Monitors", url: "/navigate/monitors", icon: Monitor },
-    { title: "New monitor", url: "/navigate/pinning", icon: Pin },
+    { title: "Dashboard", url: "/navigate/dashboard", icon: LayoutDashboard },
+    { title: "Monitors", url: "/navigate/monitors", icon: ScanEye },
+    { title: "New monitor", url: "/navigate/pinning", icon: SquareMousePointer },
     { title: "Analytics", url: "/navigate/analytics", icon: ChartColumn },
-    { title: "Alerts", url: "/navigate/alerts", icon: Bell },
+    { title: "Alerts", url: "/navigate/alerts", icon: BellRing },
     { title: "Integrations", url: "/navigate/integrations", icon: Plug },
 ]
 
@@ -90,7 +90,7 @@ export function AppSidebar() {
                                     >
                                         <Link to={item.url}>
                                             <div className="relative flex items-center justify-center">
-                                                <item.icon />
+                                                <item.icon className="size-4" />
                                                 {item.title === "Alerts" && hasUnreadAlerts && (
                                                     <span className="absolute -top-1 -right-1 flex h-2 w-2">
                                                         <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-changed opacity-75"></span>

@@ -82,7 +82,7 @@ export function ProfileButton() {
             <>
                 <button
                     onClick={() => setSignInOpen(true)}
-                    className="h-9 w-9 overflow-hidden border shadow-sm transition-[transform,box-shadow] duration-100 hover:translate-x-px hover:translate-y-px hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    className="h-9 w-9 overflow-hidden rounded-md border shadow-sm transition-[transform,box-shadow] duration-100 hover:translate-x-[var(--lift)] hover:translate-y-[var(--lift)] hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                     aria-label="Sign In"
                 >
                     {renderAvatar()}
@@ -98,7 +98,7 @@ export function ProfileButton() {
         <DropdownMenu>
             <DropdownMenuTrigger asChild>
                 <button
-                    className="h-9 w-9 overflow-hidden border shadow-sm transition-[transform,box-shadow] duration-100 hover:translate-x-px hover:translate-y-px hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
+                    className="h-9 w-9 overflow-hidden rounded-md border shadow-sm transition-[transform,box-shadow] duration-100 hover:translate-x-[var(--lift)] hover:translate-y-[var(--lift)] hover:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 focus-visible:ring-offset-background"
                     aria-label="User Menu"
                 >
                     {renderAvatar()}

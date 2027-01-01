@@ -10,6 +10,7 @@ export type AuthView = "login" | "signup"
 
 type AuthFormProps = {
   view: AuthView
+  description?: string
   onViewChange: (view: AuthView) => void
 }
 
@@ -35,7 +36,7 @@ const copy = {
 // Better Auth's default minimum.
 const MIN_PASSWORD = 8
 
-export function AuthForm({ view, onViewChange }: AuthFormProps) {
+export function AuthForm({ view, description, onViewChange }: AuthFormProps) {
   const navigate = useNavigate()
   const [name, setName] = useState("")
   const [email, setEmail] = useState("")
@@ -94,7 +95,7 @@ export function AuthForm({ view, onViewChange }: AuthFormProps) {
   return (
     <div>
       <h2 className="text-center text-3xl font-extrabold tracking-tight">{text.title}</h2>
-      <p className="mt-1.5 text-center text-sm text-muted-foreground">{text.description}</p>
+      <p className="mt-1.5 text-center text-sm text-muted-foreground">{description ?? text.description}</p>
 
       <Button
         type="button"

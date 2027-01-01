@@ -30,15 +30,11 @@ export interface Monitor extends Omit<MonitorSettings, 'duration'> {
   updatedAt: string
 }
 
-export interface CreateMonitorData {
+export interface CreateMonitorData extends Partial<MonitorSettings> {
   websiteName: string
   targetType: string
   url: string
   selector?: string
-  frequency?: {
-    value: number
-    unit: 'minutes' | 'hours'
-  }
 }
 
 export interface UpdateMonitorData extends Partial<MonitorSettings> {

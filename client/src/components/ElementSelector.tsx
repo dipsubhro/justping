@@ -6,7 +6,8 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { Button } from './ui/button';
 import { Input } from './ui/input';
 import { Card, CardContent, CardHeader } from './ui/card';
-import { Pin, Loader2, Globe, Copy, Info } from 'lucide-react';
+import { ArrowRight, BookOpen, CircleAlert, Eye, Link2, Loader2, Newspaper, SquareMousePointer, Tag, X } from 'lucide-react';
+import { savePendingMonitor } from '@/lib/pending-monitor';
 import CreateMonitorForm from './CreateMonitorForm';
 import type { MonitorConfig } from './CreateMonitorForm';
 import '../App.css';
@@ -21,12 +22,46 @@ interface HighlightRect {
 interface PinnedElement {
   selector: string;
   rect: HighlightRect;
-  tagName: string;
+  /** What the element says, so people can recognise what they picked. */
+  text: string;
 }
 
+// Public pages that load quickly and have an obvious part to watch.
+const examples = [
+  {
+    icon: Tag,
+    title: 'The price of a book',
+    site: 'books.toscrape.com',
+    url: 'https://books.toscrape.com/catalogue/a-light-in-the-attic_1000/index.html',
+    tile: 'bg-primary text-primary-foreground',
+  },
+  {
+    icon: Newspaper,
+    title: 'The top story on Hacker News',
+    site: 'news.ycombinator.com',
+    url: 'https://news.ycombinator.com/',
+    tile: 'bg-changed text-changed-foreground',
+  },
+  {
+    icon: BookOpen,
+    title: "Wikipedia's article of the day",
+    site: 'en.wikipedia.org',
+    url: 'https://en.wikipedia.org/wiki/Main_Page',
+    tile: 'bg-sky text-sky-foreground',
+  },
+];
 
+/** Carries a message that is safe to show as is. */
+class RenderError extends Error {}
 
-export default function ElementSelector() {
+type ElementSelectorProps = {
+  /** Show only the picker, at a fixed height, for use inside another page. */
+  embedded?: boolean;
+  /** Called after a signed-out visitor's monitor is saved for later. */
+  onNeedsAccount?: () => void;
+};
+
+export default function ElementSelector({ embedded = false, onNeedsAccount }: ElementSelectorProps) {
   const [url, setUrl] = useState('');
   const [loadedUrl, setLoadedUrl] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -34,7 +69,6 @@ export default function ElementSelector() {
   const [hoverRect, setHoverRect] = useState<HighlightRect | null>(null);
   const [pinnedElement, setPinnedElement] = useState<PinnedElement | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [copied, setCopied] = useState(false);
   const [proxyContent, setProxyContent] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
   const [dialogMessage, setDialogMessage] = useState('');
@@ -122,7 +156,8 @@ export default function ElementSelector() {
         if (pinnedSelectorRef.current === selector) {
           setPinnedElement(null);
         } else {
-          setPinnedElement({ selector, rect, tagName });
+          const text = (target.textContent || target.getAttribute('alt') || '').replace(/\s+/g, ' ').trim();
+          setPinnedElement({ selector, rect, text: text.slice(0, 200) });
         }
 
         return false;
@@ -138,6 +173,7 @@ export default function ElementSelector() {
       iframeDoc.addEventListener('click', handleClick, true);
       iframeDoc.addEventListener('mousemove', handleMouseMove, true);
       iframeDoc.addEventListener('mouseleave', handleMouseLeave);
+      iframeDoc.addEventListener('scroll', handleMouseLeave, true);
       iframeDoc.addEventListener('mousedown', (e) => e.preventDefault(), true);
 
       // Change cursor
@@ -153,13 +189,19 @@ export default function ElementSelector() {
   // Fetch URL content via backend renderer
   const fetchRenderedHTML = useCallback(async (targetUrl: string): Promise<string> => {
     console.log(`Attempting to render via backend: ${targetUrl}`);
-    setLoadingStatus('Rendering via backend...');
+    setLoadingStatus('Opening the page…');
 
     try {
       const apiUrl = `${import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'}/api/render?url=${encodeURIComponent(targetUrl)}`;
       const response = await fetch(apiUrl, { credentials: 'include' });
       console.log(`Response from backend: ${response.status} ${response.statusText}`);
 
+      if (response.status === 429) {
+        throw new RenderError("You've opened a lot of pages. Sign in to keep going, or try again in 10 minutes.");
+      }
+      if (response.status === 503) {
+        throw new RenderError('JustPing is busy right now. Try again in a few seconds.');
+      }
       if (!response.ok) {
         throw new Error(`HTTP ${response.status}`);
       }
@@ -235,16 +277,16 @@ export default function ElementSelector() {
   };
 
   // Load URL handler
-  const handleLoadUrl = useCallback(async () => {
-    if (!url.trim()) return;
+  const openPage = useCallback(async (link: string) => {
+    let normalizedUrl = link.trim();
+    if (!normalizedUrl) return;
 
-    let normalizedUrl = url.trim();
     if (!normalizedUrl.startsWith('http://') && !normalizedUrl.startsWith('https://')) {
       normalizedUrl = 'https://' + normalizedUrl;
     }
 
     setIsLoading(true);
-    setLoadingStatus('Connecting...');
+    setLoadingStatus('Opening the page…');
     setPinnedElement(null);
     setHoverRect(null);
     setError(null);
@@ -254,13 +296,20 @@ export default function ElementSelector() {
     try {
       const html = await fetchRenderedHTML(normalizedUrl);
       setProxyContent(html);
-      setLoadingStatus('Rendering...');
+      setLoadingStatus('Almost there…');
     } catch (err) {
       console.error('Failed to fetch via backend renderer:', err);
-      setError('Failed to load page. The server could not render it.');
+      setError(err instanceof RenderError ? err.message : "JustPing couldn't open this page. Check the link and try again.");
       setIsLoading(false);
     }
-  }, [url, fetchRenderedHTML]);
+  }, [fetchRenderedHTML]);
+
+  const handleLoadUrl = () => openPage(url);
+
+  const openExample = (link: string) => {
+    setUrl(link);
+    openPage(link);
+  };
 
   // Write proxy content to iframe
   useEffect(() => {
@@ -320,61 +369,31 @@ export default function ElementSelector() {
     }
   }, [proxyContent, setupIframeListeners]);
 
-  // Update pinned element rect on scroll/resize
+  // Keep the outline on the picked element while the page scrolls, resizes or
+  // is still loading styles and images.
+  const pinnedSelector = pinnedElement?.selector;
   useEffect(() => {
-    if (!pinnedElement) return;
+    const iframe = iframeRef.current;
+    const doc = iframe?.contentDocument;
+    if (!pinnedSelector || !iframe || !doc?.body) return;
 
-    const updatePinnedRect = () => {
-      const iframe = iframeRef.current;
-      if (!iframe) return;
-
-      try {
-        const iframeDoc = iframe.contentDocument;
-        if (!iframeDoc) return;
-
-        const element = iframeDoc.querySelector(pinnedElement.selector);
-        if (element) {
-          const rect = getElementRect(element);
-          if (rect) {
-            setPinnedElement((prev) =>
-              prev ? { ...prev, rect } : null
-            );
-          }
-        }
-      } catch {
-        // Cross-origin
-      }
+    const update = () => {
+      const element = doc.querySelector(pinnedSelector);
+      const rect = element && getElementRect(element);
+      if (rect) setPinnedElement((prev) => prev && { ...prev, rect });
     };
 
-    window.addEventListener('resize', updatePinnedRect);
-
-    // Also listen to iframe scroll
-    try {
-      const iframeWin = iframeRef.current?.contentWindow;
-      if (iframeWin) {
-        iframeWin.addEventListener('scroll', updatePinnedRect);
-        return () => {
-          window.removeEventListener('resize', updatePinnedRect);
-          iframeWin.removeEventListener('scroll', updatePinnedRect);
-        };
-      }
-    } catch {
-      // Cross-origin
-    }
-
+    const observer = new ResizeObserver(update);
+    observer.observe(iframe);
+    observer.observe(doc.body);
+    doc.addEventListener('scroll', update, true);
+    doc.addEventListener('load', update, true);
     return () => {
-      window.removeEventListener('resize', updatePinnedRect);
+      observer.disconnect();
+      doc.removeEventListener('scroll', update, true);
+      doc.removeEventListener('load', update, true);
     };
-  }, [pinnedElement, getElementRect]);
-
-  // Copy selector to clipboard
-  const copySelector = useCallback(async () => {
-    if (pinnedElement) {
-      await navigator.clipboard.writeText(pinnedElement.selector);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 1500);
-    }
-  }, [pinnedElement]);
+  }, [pinnedSelector, getElementRect]);
 
   // Handle pin button click - open configuration form
   const handlePinClick = useCallback(() => {
@@ -388,6 +407,16 @@ export default function ElementSelector() {
       ? `Element - ${config.selector}` 
       : 'Full Page Monitor';
 
+    const monitor = {
+      websiteName: config.websiteName,
+      targetType,
+      url: config.url,
+      selector: config.selector,
+      frequency: config.frequency,
+      duration: config.duration,
+      alertsEnabled: config.alertsEnabled,
+    };
+
     try {
       const response = await fetch(`${import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'}/api/monitors/create`, {
         method: 'POST',
@@ -395,16 +424,21 @@ export default function ElementSelector() {
         headers: {
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({
-          websiteName: config.websiteName,
-          targetType: targetType,
-          url: config.url,
-          selector: config.selector,
-          frequency: config.frequency,
-          duration: config.duration,
-          alertsEnabled: config.alertsEnabled,
-        }),
+        body: JSON.stringify(monitor),
       });
+
+      if (response.status === 401) {
+        setFormDialogOpen(false);
+        if (onNeedsAccount) {
+          savePendingMonitor(monitor);
+          onNeedsAccount();
+          return;
+        }
+        setDialogMessage('Sign in first, then create the monitor again.');
+        setDialogType('error');
+        setDialogOpen(true);
+        return;
+      }
 
       const data = await response.json();
 
@@ -426,11 +460,6 @@ export default function ElementSelector() {
         setTimeout(() => {
           navigate('/navigate/monitors');
         }, 2000);
-      } else if (response.status === 401) {
-        setFormDialogOpen(false);
-        setDialogMessage('Sign in first, then create the monitor again.');
-        setDialogType('error');
-        setDialogOpen(true);
       } else {
         setFormDialogOpen(false);
         setDialogMessage(data.error || 'Something went wrong. Try again.');
@@ -443,73 +472,107 @@ export default function ElementSelector() {
       setDialogType('error');
       setDialogOpen(true);
     }
-  }, [loadedUrl, pinnedElement, navigate]);
+  }, [pinnedElement, navigate, onNeedsAccount]);
 
   return (
-    <div className="app-page app-page--fill max-w-none">
-      <PageHeader
-        title="New monitor"
-        description="Load a page, then click the part you want to watch."
-      />
+    <div className={embedded ? 'flex h-[600px] max-h-[85dvh] min-h-[480px] flex-col' : 'app-page app-page--fill max-w-none'}>
+      {!embedded && (
+        <PageHeader
+          title="New monitor"
+          description="Open a page, then click the part you want to watch."
+        />
+      )}
 
-      <div className="relative flex min-h-0 flex-1 flex-col gap-4 box-border">
+      <div className="flex min-h-0 flex-1 flex-col">
       {/* Viewport Container */}
-      <Card className="min-h-0 flex-1 flex flex-col overflow-hidden">
-        <CardHeader className="p-3 border-b space-y-0">
-          {/* Viewport header with URL input and buttons */}
-          <div className="flex items-center gap-2">
-            <div className={`hidden h-3 w-3 shrink-0 rounded-full border sm:block transition-colors ${
-              loadedUrl && !isLoading && !error ? 'bg-primary' : 'bg-card'
-            }`} />
-            <div className="flex min-w-0 flex-1 flex-wrap gap-2">
-              <div className="relative min-w-0 basis-full sm:flex-1 sm:basis-0">
-                <Globe className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-                <Input
-                  type="text"
-                  className="pl-9 h-9"
-                  placeholder="Paste a link, e.g. example.com"
-                  value={url}
-                  onChange={(e) => setUrl(e.target.value)}
-                  onKeyDown={handleKeyDown}
-                  disabled={isLoading}
-                />
-              </div>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={handleLoadUrl}
+      <Card className={`min-h-0 flex-1 flex flex-col overflow-hidden ${embedded ? 'shadow-xl' : ''}`}>
+        <CardHeader className="space-y-0 border-b bg-card p-3">
+          <div className="flex flex-wrap gap-2">
+            <div className="relative min-w-0 basis-full sm:flex-1 sm:basis-0">
+              <Link2 className="absolute left-3 top-3 h-5 w-5 text-muted-foreground" />
+              <Input
+                type="text"
+                className="h-11 bg-card pl-10 text-base text-card-foreground"
+                aria-label="Page link"
+                inputMode="url"
+                autoCapitalize="none"
+                placeholder="Paste a link to any page"
+                value={url}
+                onChange={(e) => setUrl(e.target.value)}
+                onKeyDown={handleKeyDown}
                 disabled={isLoading}
-                className="h-9 min-w-[80px] flex-1 px-4 sm:flex-none"
-              >
-                {isLoading ? <Loader2 className="h-4 w-4 animate-spin" /> : 'Load'}
-              </Button>
-              <Button
-                size="sm"
-                onClick={handlePinClick}
-                disabled={!loadedUrl || isLoading}
-                className="h-9 min-w-[80px] flex-1 px-4 sm:flex-none"
-              >
-                <Pin className="h-4 w-4 mr-2" />
-                Pin
-              </Button>
+              />
             </div>
+            <Button onClick={handleLoadUrl} disabled={isLoading || !url.trim()} className="h-11 flex-1 px-5 text-base sm:flex-none">
+              {isLoading ? <Loader2 className="animate-spin" /> : <ArrowRight />}
+              Open page
+            </Button>
           </div>
         </CardHeader>
 
-        <CardContent className="flex-1 p-0 relative overflow-hidden bg-muted/20">
+        {proxyContent && !isLoading && !error && (
+          <div className="flex min-h-[60px] flex-wrap items-center gap-x-4 gap-y-2 border-b bg-card px-3 py-2.5" aria-live="polite">
+            {pinnedElement ? (
+              <>
+                <div className="flex min-w-0 basis-full items-center gap-3 sm:flex-1 sm:basis-0">
+                  <span className="shrink-0 border bg-primary px-2 py-0.5 text-sm font-bold text-primary-foreground">You picked</span>
+                  <span className="truncate font-bold" title={pinnedElement.selector}>
+                    {pinnedElement.text || 'This part of the page'}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Pick something else"
+                    title="Pick something else"
+                    className="ml-auto shrink-0 sm:ml-0"
+                    onClick={() => setPinnedElement(null)}
+                  >
+                    <X />
+                  </Button>
+                </div>
+                <Button onClick={handlePinClick} className="flex-1 sm:flex-none">
+                  <Eye />
+                  Watch this part
+                </Button>
+              </>
+            ) : (
+              <>
+                <p className="flex min-w-0 flex-1 items-center gap-3 font-bold">
+                  <SquareMousePointer className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  Click the part you want to watch
+                </p>
+                <Button variant="outline" onClick={handlePinClick}>
+                  Watch the whole page
+                </Button>
+              </>
+            )}
+          </div>
+        )}
+
+        <CardContent className="relative flex-1 overflow-hidden p-0">
           {!loadedUrl ? (
-            <div className="absolute inset-0 flex flex-col items-center justify-center text-center p-8 text-muted-foreground">
-              <div className="w-16 h-16 border bg-primary text-primary-foreground shadow flex items-center justify-center mb-4">
-                <Globe className="h-8 w-8" />
-              </div>
-              <h3 className="text-lg font-bold text-foreground mb-2">No page loaded yet</h3>
-              <p className="max-w-md text-sm mb-6">
-                Paste a link above and press Load. The page opens here so you can click the part you want to watch.
-              </p>
-              <div className="flex items-center gap-4 text-xs bg-card px-4 py-2 border">
-                <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-chart-4" /> Hover to highlight</span>
-                <span className="w-px h-3 bg-border" />
-                <span className="flex items-center gap-1.5"><div className="w-2 h-2 rounded-full bg-primary" /> Click to pin</span>
+            <div className="absolute inset-0 overflow-y-auto">
+              <div className="mx-auto flex min-h-full max-w-4xl flex-col justify-center p-5 sm:p-8">
+                <h3 className="text-xl font-extrabold sm:text-2xl">No link handy? Open one of these</h3>
+                <ul className="mt-5 grid gap-4 md:grid-cols-3">
+                  {examples.map(({ icon: Icon, title, site, url: link, tile }) => (
+                    <li key={link}>
+                      <button
+                        type="button"
+                        onClick={() => openExample(link)}
+                        className="flex h-full w-full items-center gap-4 rounded-md border bg-card p-3 text-left shadow-md transition-[transform,box-shadow] duration-100 hover:translate-x-[var(--lift)] hover:translate-y-[var(--lift)] hover:shadow focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 md:flex-col md:items-start md:p-5"
+                      >
+                        <span className={`flex h-12 w-12 shrink-0 items-center justify-center rounded-md border md:h-14 md:w-14 ${tile}`}>
+                          <Icon className="h-6 w-6 md:h-7 md:w-7" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block font-bold leading-snug md:text-lg">{title}</span>
+                          <span className="mt-1 block truncate font-mono text-xs text-muted-foreground">{site}</span>
+                        </span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
               </div>
             </div>
           ) : (
@@ -517,13 +580,13 @@ export default function ElementSelector() {
               {error ? (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-background z-50">
                   <div className="p-6 max-w-sm text-center">
-                    <div className="w-12 h-12 border bg-destructive text-destructive-foreground flex items-center justify-center mx-auto mb-4">
-                      <Info className="h-6 w-6" />
+                    <div className="w-12 h-12 rounded-md border bg-destructive text-destructive-foreground flex items-center justify-center mx-auto mb-4">
+                      <CircleAlert className="h-6 w-6" />
                     </div>
-                    <h3 className="text-lg font-medium text-destructive mb-2">Failed to Load</h3>
+                    <h3 className="mb-2 text-lg font-bold">This page didn't open</h3>
                     <p className="text-sm text-muted-foreground">{error}</p>
-                    <Button variant="outline" size="sm" className="mt-4" onClick={() => setError(null)}>
-                      Try Again
+                    <Button variant="outline" size="sm" className="mt-4" onClick={handleLoadUrl}>
+                      Try again
                     </Button>
                   </div>
                 </div>
@@ -534,21 +597,21 @@ export default function ElementSelector() {
                   src="about:blank"
                   onLoad={handleIframeLoad}
                   sandbox="allow-same-origin allow-scripts allow-forms"
-                  title="Website Preview"
+                  title="Page preview"
                 />
               )}
 
               {isLoading && (
                 <div className="absolute inset-0 flex flex-col items-center justify-center bg-background/80 z-40">
                   <Loader2 className="h-8 w-8 animate-spin text-primary mb-2" />
-                  <span className="text-sm font-medium">{loadingStatus || 'Loading...'}</span>
+                  <span className="text-sm font-medium">{loadingStatus}</span>
                 </div>
               )}
 
               {/* Hover highlight */}
               {hoverRect && !pinnedElement && (
                 <div
-                  className="pointer-events-none border-[3px] border-chart-4 bg-chart-4/15 transition-all duration-75 z-20"
+                  className="pointer-events-none border-[3px] border-dashed border-primary bg-primary/10 transition-all duration-75 z-20"
                   style={{
                     top: hoverRect.top,
                     left: hoverRect.left,
@@ -576,36 +639,6 @@ export default function ElementSelector() {
           )}
         </CardContent>
       </Card>
-
-      {/* Selector Panel */}
-      {pinnedElement && (
-        <Card 
-          className="absolute bottom-6 left-1/2 -translate-x-1/2 w-full max-w-xl shadow-lg cursor-pointer hover:bg-accent transition-colors animate-in slide-in-from-bottom-4 fade-in z-50"
-          onClick={copySelector}
-        >
-          <CardContent className="p-4 flex items-center gap-4">
-            <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mb-1">
-                <span className="font-mono text-xs font-bold text-primary-foreground bg-primary border px-1.5 py-0.5">
-                  &lt;{pinnedElement.tagName}&gt;
-                </span>
-                {copied && (
-                  <span className="text-xs font-medium text-success flex items-center gap-1 animate-in fade-in slide-in-from-left-2">
-                    <Copy className="h-3 w-3" /> Copied!
-                  </span>
-                )}
-              </div>
-              <div className="font-mono text-sm truncate text-foreground" title={pinnedElement.selector}>
-                {pinnedElement.selector}
-              </div>
-            </div>
-            <div className="text-xs text-muted-foreground text-right shrink-0">
-              <div>Click to copy selector</div>
-              <div>Click element to unpin</div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
 
       {/* Monitor Configuration Form Dialog */}
       <Dialog open={formDialogOpen} onOpenChange={setFormDialogOpen}>
